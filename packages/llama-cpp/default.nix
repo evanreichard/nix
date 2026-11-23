@@ -2,15 +2,16 @@
 let
   # Tracks upstream stable vX.Y.Z tags (since v0.1.0); bN tags are nightlies.
   # For HEAD builds use YYYYMMDD (e.g. "20260519").
-  version = "1.0.0";
+  # Inkling's mainline GGUF requires b12611 or newer, after v1.0.0.
+  version = "b${buildNumber}";
   # Nightly b-tag used for this build.
-  buildNumber = "12359";
+  buildNumber = "12651";
 
   src = pkgs.fetchFromGitHub {
     owner = "ggml-org";
     repo = "llama.cpp";
-    rev = "a6d1a74dbebce3a16f4f2ceddbf38c21a08d8674";
-    hash = "sha256-EFGBRcT9e3sav7UZl7ELuMFZI0sA1A3VUUjiHUFn4x0=";
+    rev = "f5e6915c28f10330885fcb9243a93ae98d3115ab";
+    hash = "sha256-7ElNzu/tl+847Q/jrAVDrR/WFbP0uGtBtFyzV033oZw=";
     leaveDotGit = true;
     postFetch = ''
       git -C "$out" rev-parse --short HEAD > $out/COMMIT
@@ -27,11 +28,12 @@ in
 }).overrideAttrs
   (oldAttrs: {
     inherit version src;
-    npmDepsHash = "sha256-0OJIueUN5oD/V2NtVcXTiRW59u2tJIG3OxW8aJ8JDBY=";
-    # Add SPIR-V Headers for Vulkan Backend
-    # Newer llama.cpp requires spirv/unified1/spirv.hpp which isn't
-    # pulled in by vulkan-headers alone.
-    buildInputs = (oldAttrs.buildInputs or [ ]) ++ [ pkgs.spirv-headers ];
+    npmRoot = "ui/apps/chat";
+    npmDepsHash = "sha256-3kJJJGgPvtoRozjjvXJ97ljxzt0tshwi88UUd1D3VsI=";
+    buildInputs = (oldAttrs.buildInputs or [ ]) ++ [
+      pkgs.spirv-headers
+      pkgs.cudaPackages.cuda_nvml_dev
+    ];
 
     # CPU ISA - ggml sets GGML_NATIVE_DEFAULT=OFF whenever SOURCE_DATE_EPOCH is defined, which
     # Nix always does, and `if (GGML_NATIVE OR NOT GGML_NATIVE_DEFAULT)` then defaults every

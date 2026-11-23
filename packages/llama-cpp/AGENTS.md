@@ -10,7 +10,9 @@ Upstream nixpkgs passes `version` into `-DLLAMA_BUILD_NUMBER`, and `build-info.c
 - `buildNumber` — the b-tag shipped with that release; this is what reaches `LLAMA_BUILD_NUMBER`.
 - The `cmakeFlags` override filters upstream's `-DLLAMA_BUILD_NUMBER` and re-adds it as `:STRING`. Keep the filter; deleting it puts the semver string back into `build-info.cpp` and the build dies on an undeclared identifier.
 
-`npmDepsHash` pins the bundled webui's npm dependencies — it only moves when the pinned commit's webui dependencies do.
+`npmDepsHash` pins the bundled Web UI. As of b12651, upstream moved the chat app from `tools/ui` to `ui/apps/chat`; `npmRoot` must point to the new directory for both the dependency fetch and the offline build. CMake embeds the assets from that directory's `dist`.
+
+CUDA device detection now includes `nvml.h` from `cuda_nvml_dev`. This is a build-time header dependency; upstream loads the actual NVML library from the NVIDIA driver at runtime.
 
 ## `leaveDotGit` + `postFetch`
 
