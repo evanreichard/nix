@@ -27,6 +27,7 @@
   '';
   metadata.tags = [
     "text-generation"
+    "coding"
     "vision"
   ];
 }
