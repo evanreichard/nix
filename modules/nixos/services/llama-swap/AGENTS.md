@@ -53,6 +53,20 @@ Reasoning-capable models use `metadata.reasoning` profiles from `lib/reasoning.n
 
 Two pi behaviors constrain what a profile must declare. pi forwards an unmapped level verbatim (`thinkingLevelMap[level] ?? level`), so every pi level must resolve to a native one or a strict backend answers 400; pi's `lib.nix` fills the gaps with the nearest native level. Separately, pi's default `openai` thinking format can only disable reasoning via a `thinkingLevelMap.off` string, so a profile whose `enabled` control is a top-level `enable_thinking` field gets `compat.thinkingFormat = "qwen"` instead — otherwise switching thinking off silently changes nothing.
 
+## Inkling 2 Mini (llama.cpp)
+
+Use Unsloth's `Mainline_Support` GGUF, not the identically named root quant: it uses the
+`inkling2_loop` layout and needs b12611 or newer for correct expert scales. On b12651, the
+UD-Q4_K_XL body and F16 projector fit on the 3090 at 262,144 context with Q8_0 K/V and
+`-ub 32`. The 3090 had 517 MiB free at peak; the 25-minute probe prefilled 206,848 tokens
+before the client timeout, so generation near the context limit is not verified.
+
+Only the 3090 profile is registered. On a 16,384-token prompt with 384 generated tokens,
+it measured 390.9 tok/s prefill and 50.6 tok/s decode. The same files and Q8_0 K/V on the
+1080 Ti at 256K (`-ncmoe 22 -lm none -ub 16`) measured 24.1 and 9.9 tok/s, and dual GPU at
+512K (`-ts 45,55 -ub 16`) measured 82.7 and 7.3 tok/s. The extra context did not justify
+occupying both GPUs and slowing generation.
+
 ## Qwen3.8-27B Uncensored (llama.cpp, JonathanColetti)
 
 The llama.cpp profiles use JonathanColetti's IQ4_XS GGUF for the RTX 3090 and
