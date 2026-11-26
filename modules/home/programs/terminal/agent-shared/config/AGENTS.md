@@ -55,6 +55,12 @@ Prefer a **search → targeted read** pattern:
 
 Full-file reads are fine when genuinely needed, but avoid them as the default reflex.
 
+## Delegating Code Reviews
+
+Default to a fresh, isolated subagent for a code or PR review unless the user requests otherwise. Give it the path to `pr-review/SKILL.md` and instruct it to read the skill first. Supply the diff range, goal, requirements, non-goals, ownership boundaries, and requested focus; leave out conversation history, prior findings, and preferred verdicts.
+
+To validate fixes, you may resume the original reviewer with the accepted findings and expected behavior. Report that result as **fix verification**. Reserve **final approval** for a fresh blind reviewer that approves the entire current change in its first response, without clarification, fixes, or follow-up prompts. Report the revision reviewed.
+
 ## Tests During Architecture Changes
 
 Existing tests are evidence of intended behavior, not a fixed specification. Each one captures either a live contract or an assumption from a superseded design; deciding which is part of the work, not an obstacle to it.
