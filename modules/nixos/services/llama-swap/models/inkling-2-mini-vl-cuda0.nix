@@ -1,5 +1,5 @@
 # Use Unsloth's Mainline_Support weights; the root GGUF uses a different tensor layout.
-{ backends, ... }:
+{ backends, reasoning, ... }:
 {
   name = "Inkling 2 Mini VL (UD-Q4_K_XL)";
   backend = "llama-cpp";
@@ -25,9 +25,13 @@
       --top-k 0 \
       --min-p 0.0
   '';
-  metadata.tags = [
-    "text-generation"
-    "coding"
-    "vision"
-  ];
+  metadata = {
+    tags = [
+      "text-generation"
+      "coding"
+      "vision"
+      "reasoning"
+    ];
+    reasoning = reasoning.inkling2LlamaCpp;
+  };
 }

@@ -21,6 +21,15 @@ let
   };
 in
 {
+  inkling2LlamaCpp = {
+    # The embedded template maps none to effort 0, not a hard disable; xhigh and max both map to 0.99.
+    mode = "always";
+    defaults.level = "high";
+    controls.level = chatTemplateControl "reasoning_effort" // {
+      values = [ "none" "minimal" "low" "medium" "high" "xhigh" "max" ];
+    };
+  };
+
   qwen36LlamaCpp = {
     mode = "hybrid";
     defaults = {
