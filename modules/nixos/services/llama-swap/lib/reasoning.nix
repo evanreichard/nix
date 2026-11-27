@@ -21,12 +21,20 @@ let
   };
 in
 {
-  inkling2LlamaCpp = {
-    # The embedded template maps none to effort 0, not a hard disable; xhigh and max both map to 0.99.
+  inkling2Maya = {
+    # Effort Zero - Even none can emit reasoning, particularly before a tool call.
     mode = "always";
     defaults.level = "high";
-    controls.level = chatTemplateControl "reasoning_effort" // {
-      values = [ "none" "minimal" "low" "medium" "high" "xhigh" "max" ];
+    controls.level = requestControl "reasoning_effort" // {
+      values = [
+        "none"
+        "minimal"
+        "low"
+        "medium"
+        "high"
+        "xhigh"
+        "max"
+      ];
     };
   };
 
@@ -39,7 +47,9 @@ in
     controls = {
       enabled = chatTemplateControl "enable_thinking";
       preserve = chatTemplateControl "preserve_thinking";
-      budgetTokens = requestBudgetControl "reasoning_budget_tokens" // { unlimited = -1; };
+      budgetTokens = requestBudgetControl "reasoning_budget_tokens" // {
+        unlimited = -1;
+      };
     };
   };
 
@@ -60,7 +70,9 @@ in
         ];
       };
       preserve = chatTemplateControl "preserve_thinking";
-      budgetTokens = requestBudgetControl "reasoning_budget_tokens" // { unlimited = -1; };
+      budgetTokens = requestBudgetControl "reasoning_budget_tokens" // {
+        unlimited = -1;
+      };
     };
   };
 
@@ -115,7 +127,9 @@ in
           "xhigh"
         ];
       };
-      budgetTokens = requestBudgetControl "reasoning_budget_tokens" // { unlimited = -1; };
+      budgetTokens = requestBudgetControl "reasoning_budget_tokens" // {
+        unlimited = -1;
+      };
     };
   };
 }

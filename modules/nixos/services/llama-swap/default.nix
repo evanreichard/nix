@@ -106,6 +106,8 @@ in
         # Hardening
         User = "llama-swap";
         Group = "llama-swap";
+        StateDirectory = "llama-swap";
+        StateDirectoryMode = "0700";
         CapabilityBoundingSet = "";
         RestrictAddressFamilies = [
           "AF_INET"

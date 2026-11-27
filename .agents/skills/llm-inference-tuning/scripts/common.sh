@@ -46,9 +46,9 @@ target_label() {
 
 die() { echo "error: $*" >&2; exit 1; }
 
-# Pull one numeric field out of a llama.cpp /v1/chat/completions response.
+# Read llama.cpp-compatible timings, including Maya's whitespace-formatted JSON.
 json_num() {
-  grep -o "\"$1\":[0-9.]*" | head -1 | cut -d: -f2
+  jq -r --arg key "$1" '(.timings // .)[$key] // empty'
 }
 
 # Echo "prompt_tok/s decode_tok/s output_tokens" for either backend: llama.cpp

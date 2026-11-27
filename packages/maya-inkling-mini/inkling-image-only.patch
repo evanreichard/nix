@@ -1,0 +1,9 @@
+diff --git a/serve/server.py b/serve/server.py
+--- a/serve/server.py
++++ b/serve/server.py
+@@ -6343 +6343 @@
+-                                 "videos": isinstance(svc.vision, Vision),
++                                 "videos": isinstance(svc.vision, Vision) and not getattr(svc.template, "inkling", False),
+@@ -6423 +6423 @@
+-                                              ["text", "image", "video"] if isinstance(svc.vision, Vision) else
++                                              ["text", "image", "video"] if isinstance(svc.vision, Vision) and not getattr(svc.template, "inkling", False) else

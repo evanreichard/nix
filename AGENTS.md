@@ -11,7 +11,7 @@ value. Prefer replacing a stale note over appending a newer one; a session log i
 
 Snowfall Lib auto-discovers everything by directory convention — there is no manual wiring. The namespace is `reichard`, so all custom options live under `reichard.*` (e.g. `reichard.services.tailscale`, `reichard.programs.terminal.nvim`). Modules use `lib.reichard.enabled` / `lib.reichard.disabled` helpers from `lib/module/default.nix`.
 
-**Important:** Files must be tracked by git (`git add`) for the flake to see them.
+**Important:** Files must be tracked by git (`git add`) for the flake to see them. For `builtins.getFlake` on this checkout, use `git+file:///etc/nixos`; a plain path includes ignored `_scratch/` contents and can copy gigabytes during evaluation.
 
 Home modules receive Snowfall's `lib` (nixpkgs lib + `lib.reichard`), not Home Manager's extended lib: `lib.hm.*` and `config.lib.hm` are both absent. Use plain `lib`/`builtins` in place of helpers like `lib.hm.strings.isPathLike` or `lib.hm.assertions.assertPlatform`.
 

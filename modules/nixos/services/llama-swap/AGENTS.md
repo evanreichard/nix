@@ -16,7 +16,7 @@ setup-qwen38-vllm.sh  one-time preparation of the HyperQwen model directory
 
 A model file returns an attrset from `{ pkgs, lib, backends, reasoning }` and adds two
 attributes that are ours rather than llama-swap's: `backend` (`llama-cpp`, `ik-llama-cpp`,
-`vllm-hyperqwen`, `stable-diffusion`, `comfyui`) and `placement`
+`maya-inkling-mini`, `vllm-hyperqwen`, `stable-diffusion`, `comfyui`) and `placement`
 (`cuda0`, `cuda1`, `dual`). `config.nix` strips both before rendering. `backend` selects the
 llama.cpp preset list in `default.nix`; `placement` generates the matrix, so a new model file
 joins the concurrency matrix by existing rather than by being added to a table.
@@ -53,19 +53,30 @@ Reasoning-capable models use `metadata.reasoning` profiles from `lib/reasoning.n
 
 Two pi behaviors constrain what a profile must declare. pi forwards an unmapped level verbatim (`thinkingLevelMap[level] ?? level`), so every pi level must resolve to a native one or a strict backend answers 400; pi's `lib.nix` fills the gaps with the nearest native level. Separately, pi's default `openai` thinking format can only disable reasoning via a `thinkingLevelMap.off` string, so a profile whose `enabled` control is a top-level `enable_thinking` field gets `compat.thinkingFormat = "qwen"` instead — otherwise switching thinking off silently changes nothing.
 
-## Inkling 2 Mini (llama.cpp)
+## Inkling 2 Mini (Maya)
 
-Use Unsloth's `Mainline_Support` GGUF, not the identically named root quant: it uses the
-`inkling2_loop` layout and needs b12611 or newer for correct expert scales. On b12651, the
-UD-Q4_K_XL body and F16 projector fit on the 3090 at 262,144 context with Q8_0 K/V and
-`-ub 32`. The 3090 had 517 MiB free at peak; the 25-minute probe prefilled 206,848 tokens
-before the client timeout, so generation near the context limit is not verified.
+Maya requires the original `inkling2` GGUF, not the identically named `inkling2_loop` file
+now at Unsloth's repository root. `packages/maya-inkling-mini/download-models.sh` pins and
+checksums the original layout, projector, and drafter. Keep these under
+`/mnt/ssd/Maya/Inkling-2-Mini`; generate the tokenizer with the packaged Thinking Machines
+template, not the GGUF's embedded template. The package README has the preparation commands.
 
-Only the 3090 profile is registered. On a 16,384-token prompt with 384 generated tokens,
-it measured 390.9 tok/s prefill and 50.6 tok/s decode. The same files and Q8_0 K/V on the
-1080 Ti at 256K (`-ncmoe 22 -lm none -ub 16`) measured 24.1 and 9.9 tok/s, and dual GPU at
-512K (`-ts 45,55 -ub 16`) measured 82.7 and 7.3 tok/s. The extra context did not justify
-occupying both GPUs and slowing generation.
+The native server needs writable configuration-adjacent state. `mayaCmd` copies declarative
+JSON into the service's private `StateDirectory` on launch; weights stay read-only under the
+service sandbox. `gpu = 1` is the PCI-order RTX 3090, not llama.cpp's CUDA0 index. CPU vision
+uses no VRAM; disabling it alone does not buy additional context. Both profiles set the local
+`IK2_REQUIRE_RESIDENT=1` guard because upstream silently falls back to host experts when VRAM
+is short. It rejects nonresident weights and managed KV; inactive-conversation parking remains
+enabled and restores KV to VRAM before inference.
+
+GPU vision requires the CUDA-enabled encoder and upstream's F32-accumulation patch. That
+patch targets an older ggml; `vision-precision-compat.patch` adapts its anchors and padded
+value-head bounds to b12590 while preserving that version's indexed-KV dispatch.
+
+At 344,064 context with FP8 KV and no drafter, a 329,864-token cold text prompt followed by
+384 generated tokens completed with 515 MiB free throughout. It retrieved an embedded marker;
+measured prefill was 1,239.8 tok/s and decode 22.8 tok/s. This is capacity validation, not a
+claim that arbitrary long-context tasks retain short-context quality.
 
 ## Qwen3.8-27B Uncensored (llama.cpp, JonathanColetti)
 

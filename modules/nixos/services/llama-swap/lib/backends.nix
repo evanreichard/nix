@@ -12,11 +12,30 @@ in
 rec {
   llama-cpp = pkgs.reichard.llama-cpp;
   ik-llama-cpp = pkgs.reichard.ik-llama-cpp;
+  maya-inkling-mini = pkgs.reichard.maya-inkling-mini;
   stable-diffusion-cpp = pkgs.reichard.stable-diffusion-cpp.override {
     cudaSupport = true;
   };
 
   inherit docker;
+
+  mayaCmd =
+    modelId: config:
+    let
+      serverConfig = (pkgs.formats.json { }).generate "${modelId}.json" config;
+      launcher = pkgs.writeShellApplication {
+        name = "${modelId}-launch";
+        runtimeInputs = [ pkgs.coreutils pkgs.jq ];
+        text = ''
+          state="''${STATE_DIRECTORY:?STATE_DIRECTORY must be set}/${modelId}"
+          install -d -m700 "$state"
+          umask 077
+          jq --arg log "$state/engine.log" '.log = $log' ${serverConfig} > "$state/config.json"
+          exec ${maya-inkling-mini}/bin/maya-inkling-server --config "$state/config.json" --host 127.0.0.1 "$@"
+        '';
+      };
+    in
+    "${launcher}/bin/${modelId}-launch --port \${PORT}";
 
   # Every containerized model needs the same three things beside its command: a stop
   # command (without which a swap leaves the container running and the GPU occupied), an

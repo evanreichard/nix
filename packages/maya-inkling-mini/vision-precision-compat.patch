@@ -1,0 +1,95 @@
+diff --git a/tools/vision/ggml_vision_precision.py b/tools/vision/ggml_vision_precision.py
+--- a/tools/vision/ggml_vision_precision.py
++++ b/tools/vision/ggml_vision_precision.py
+@@ -52,11 +52,42 @@
+         "        prefer_f32_output = true;\n"
+         "#endif // MAYA_VISION_F32_SUMS\n", 1)])
+     edit(cu / "fattn.cu", [(
++        # b12590 expands this check (kv_rows masks, the logit softcap head sizes) and adds a kv_rows dispatch right
++        # after it - the insertion stays behind both, so no mask constraint is bypassed and the kv_rows (sparse gather)
++        # path keeps its MMA kernel
+         "    if (mask && mask->ne[2] != 1) {\n"
+-        "        return BEST_FATTN_KERNEL_NONE;\n"
++        "        // the kv_rows mask is compacted per sequence, it has no head dimension\n"
++        "        if (kv_rows) {\n"
++        "            return BEST_FATTN_KERNEL_NONE;\n"
++        "        }\n"
++        "        // the logit softcap kernels are compiled for these head sizes only\n"
++        "        float logit_softcap;\n"
++        "        memcpy(&logit_softcap, (const float *) KQV->op_params + 2, sizeof(float));\n"
++        "        if (logit_softcap != 0.0f && Q->ne[0] != 128 && Q->ne[0] != 256) {\n"
++        "            return BEST_FATTN_KERNEL_NONE;\n"
++        "        }\n"
++        "    }\n\n"
++        "    // only the MMA kernel reads K/V through kv_rows\n"
++        "    if (kv_rows) {\n"
++        "        return GGML_CUDA_CC_IS_NVIDIA(cc) && turing_mma_available(cc) && mask && Q->ne[0] != 40 && Q->ne[0] != 72 ?\n"
++        "            BEST_FATTN_KERNEL_MMA_F16 : BEST_FATTN_KERNEL_NONE;\n"
+         "    }\n\n",
+         "    if (mask && mask->ne[2] != 1) {\n"
+-        "        return BEST_FATTN_KERNEL_NONE;\n"
++        "        // the kv_rows mask is compacted per sequence, it has no head dimension\n"
++        "        if (kv_rows) {\n"
++        "            return BEST_FATTN_KERNEL_NONE;\n"
++        "        }\n"
++        "        // the logit softcap kernels are compiled for these head sizes only\n"
++        "        float logit_softcap;\n"
++        "        memcpy(&logit_softcap, (const float *) KQV->op_params + 2, sizeof(float));\n"
++        "        if (logit_softcap != 0.0f && Q->ne[0] != 128 && Q->ne[0] != 256) {\n"
++        "            return BEST_FATTN_KERNEL_NONE;\n"
++        "        }\n"
++        "    }\n\n"
++        "    // only the MMA kernel reads K/V through kv_rows\n"
++        "    if (kv_rows) {\n"
++        "        return GGML_CUDA_CC_IS_NVIDIA(cc) && turing_mma_available(cc) && mask && Q->ne[0] != 40 && Q->ne[0] != 72 ?\n"
++        "            BEST_FATTN_KERNEL_MMA_F16 : BEST_FATTN_KERNEL_NONE;\n"
+         "    }\n\n"
+         "#ifdef MAYA_VISION_F32_SUMS\n"
+         "    // (Maya, tools/vision/ggml_vision_precision.py: maya-vision only) GGML_PREC_F32 is honoured with kernels whose\n"
+@@ -70,10 +101,11 @@
+         "    }\n"
+         "#endif // MAYA_VISION_F32_SUMS\n\n", 1)])
+     # the MMA kernel on Turing and newer: float VKQ accumulators for its 16-column tiles (the 8-column specialization
+-    # keeps half2: its result path converts VKQ to a B tile)
++    # keeps half2: its result path converts VKQ to a B tile).  b12590 names the template parameter DKQ (was DV) and
++    # adds specializations for DKQ=256/512, all of them with 8-column B tiles, so they keep the cols_per_warp == 8 path
+     edit(cu / "fattn-mma-f16.cuh", [
+         ("#if defined(TURING_MMA_AVAILABLE)\n"
+-         "template<int DV, int ncols> struct mma_tile_sizes {\n"
++         "template<int DKQ, int ncols> struct mma_tile_sizes {\n"
+          "    using T_A_KQ  = tile<16,  8, half2>; // row-major\n"
+          "    using T_B_KQ  = tile<16,  8, half2>; // column-major\n"
+          "    using T_C_KQ  = tile<16, 16, float>; // column-major\n"
+@@ -82,7 +114,7 @@
+          "    using T_C_VKQ = tile<16,  8, half2>; // column-major\n"
+          "};\n",
+          "#if defined(TURING_MMA_AVAILABLE)\n"
+-         "template<int DV, int ncols> struct mma_tile_sizes {\n"
++         "template<int DKQ, int ncols> struct mma_tile_sizes {\n"
+          "    using T_A_KQ  = tile<16,  8, half2>; // row-major\n"
+          "    using T_B_KQ  = tile<16,  8, half2>; // column-major\n"
+          "    using T_C_KQ  = tile<16, 16, float>; // column-major\n"
+@@ -95,11 +127,11 @@
+          "#endif // MAYA_VISION_F32_SUMS\n"
+          "};\n", 1),
+         ("#if defined(TURING_MMA_AVAILABLE)\n"
+-         "    T_C_VKQ VKQ_C[cols_per_warp == 8 ? DV/T_C_VKQ::I : DV/(2*T_C_VKQ::J)];\n",
++         "    T_C_VKQ VKQ_C[cols_per_warp == 8 ? DVp/T_C_VKQ::I : DVp/(2*T_C_VKQ::J)];\n",
+          "#if defined(TURING_MMA_AVAILABLE) && defined(MAYA_VISION_F32_SUMS)\n"
+-         "    T_C_VKQ VKQ_C[cols_per_warp == 8 ? DV/T_C_VKQ::I : DV/T_C_VKQ::J];\n"
++         "    T_C_VKQ VKQ_C[cols_per_warp == 8 ? DVp/T_C_VKQ::I : DVp/T_C_VKQ::J];\n"
+          "#elif defined(TURING_MMA_AVAILABLE)\n"
+-         "    T_C_VKQ VKQ_C[cols_per_warp == 8 ? DV/T_C_VKQ::I : DV/(2*T_C_VKQ::J)];\n", 1),
++         "    T_C_VKQ VKQ_C[cols_per_warp == 8 ? DVp/T_C_VKQ::I : DVp/(2*T_C_VKQ::J)];\n", 1),
+         # the VKQ rescales (softmax max update, attention sinks) of the 16-column tiles: this thread's rows are
+         # get_i(l)/8 = 0 or 1 (lane/4 and lane/4 + 8)
+         ("        } else {\n"
+@@ -110,7 +142,7 @@
+          "#ifdef MAYA_VISION_F32_SUMS\n"
+          "        if constexpr (std::is_same_v<decltype(T_C_VKQ::x), float[T_C_VKQ::ne]>) {\n"
+          "#pragma unroll\n"
+-         "            for (int i = 0; i < DV/T_C_VKQ::J; ++i) {\n"
++         "            for (int i = 0; i < DVp/T_C_VKQ::J; ++i) {\n"
+          "#pragma unroll\n"
+          "                for (int l = 0; l < T_C_VKQ::ne; ++l) {\n"
+          "                    VKQ_C[i].x[l] *= KQ_max_scale[T_C_VKQ::get_i(l) / 8];\n"

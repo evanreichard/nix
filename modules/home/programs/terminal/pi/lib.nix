@@ -189,7 +189,7 @@ in
                 reasoning = true;
                 thinkingLevelMap = mkThinkingLevelMap reasoning;
               }
-              // optionalAttrs (reasoningCompat != { }) {
+              // optionalAttrs (reasoningCompat != { } || streamTimeoutAttrs != { }) {
                 compat = reasoningCompat // streamTimeoutAttrs;
               }
             else
