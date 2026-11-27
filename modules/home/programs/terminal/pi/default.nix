@@ -45,11 +45,6 @@ let
   # alias yields before a stronger one can spend the same shared pool. Rows stay strings because the
   # order has to survive emission: mapping keys get sorted, list order does not.
   poolLadders = {
-    "openai-codex:weekly" = [
-      "fast 60"
-      "balanced 30"
-      "deep 5"
-    ];
     "synthetic:weekly" = [
       "fast 20"
       "balanced 15"
@@ -77,8 +72,8 @@ let
   );
 
   # Entry Rules - Uniform reserves and window opt-outs only; anything that differs per alias is a
-  # pool above. `null` disables an inherited global rule for a provider that never reports the window
-  # (Synthetic has no 5-hour allowance, Z.ai no rolling/weekly) instead of leaving a note behind.
+  # pool above. `null` disables an inherited global rule: Codex uses its full quota; Synthetic has
+  # no 5-hour allowance, and Z.ai has no rolling/weekly windows.
   reserveHysteresis = 5;
   reserve = windows: {
     usage.windows = lib.mapAttrs
@@ -113,7 +108,10 @@ let
       (route "synthetic" "hf:deepseek-ai/DeepSeek-V4.1-Flash-1017" "high" (reserve {
         rolling = null;
       }))
-      (route "openai-codex" "gpt-6-luna" "high" null)
+      (route "openai-codex" "gpt-6-luna" "high" (reserve {
+        rolling = null;
+        weekly = null;
+      }))
       (route "zai" "glm-5.3-flash" "high" (reserve {
         rolling = null;
         weekly = null;
@@ -121,7 +119,10 @@ let
       }))
     ];
     balanced = [
-      (route "openai-codex" "gpt-6.2-sol" "medium" null)
+      (route "openai-codex" "gpt-6.2-sol" "medium" (reserve {
+        rolling = null;
+        weekly = null;
+      }))
       (route "synthetic" "hf:deepseek-ai/DeepSeek-V4.1-Flash-1017" "high" (reserve {
         rolling = null;
       }))
@@ -132,7 +133,10 @@ let
       }))
     ];
     deep = [
-      (route "openai-codex" "gpt-6.2-sol" "high" null)
+      (route "openai-codex" "gpt-6.2-sol" "high" (reserve {
+        rolling = null;
+        weekly = null;
+      }))
       (route "zai" "glm-5.3" "high" (reserve {
         rolling = null;
         weekly = null;
