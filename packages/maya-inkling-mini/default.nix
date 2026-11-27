@@ -123,7 +123,9 @@ cudaPackages.backendStdenv.mkDerivation {
   installCheckPhase = ''
     runHook preInstallCheck
     (cd "$TMPDIR"; "$out/bin/maya-inkling-server" --help; "$out/bin/maya-inkling-tokenizer" --help)
-    python -B ${./smoke-test.py} "$out"
+    # Driver-Free Checks - The sandbox lacks a driver; usage and mock-server tests never execute GPU work.
+    LD_LIBRARY_PATH="${cudaPackages.cuda_cudart}/lib/stubs''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+      python -B ${./smoke-test.py} "$out"
     python -B ${./test-capabilities.py} "$out/share/maya-inkling-mini"
     runHook postInstallCheck
   '';
