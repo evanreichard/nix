@@ -1,24 +1,8 @@
-diff --git i/packages/coding-agent/CHANGELOG.md w/packages/coding-agent/CHANGELOG.md
-index 1b4cf62..f05df3e 100644
---- i/packages/coding-agent/CHANGELOG.md
-+++ w/packages/coding-agent/CHANGELOG.md
-@@ -1,5 +1,11 @@
- # Changelog
- 
-+## [Unreleased]
-+
-+### Added
-+
-+- Added `pi.registerSessionBridge()` and `SESSION_BRIDGE_API_VERSION` for companion UIs attaching to Pi's existing interactive session while keeping its terminal renderer and lifecycle. See [session bridges](docs/session-bridge.md).
-+
- ## [1.5.2] - 2026-11-10
- 
- ### New Features
 diff --git i/packages/coding-agent/docs/extensions.md w/packages/coding-agent/docs/extensions.md
-index 940cd62..d75e5ce 100644
+index 19184b1..ee01e1f 100644
 --- i/packages/coding-agent/docs/extensions.md
 +++ w/packages/coding-agent/docs/extensions.md
-@@ -3268,6 +3268,8 @@ const highlighted = highlightCode(code, lang);
+@@ -3278,6 +3278,8 @@ const highlighted = highlightCode(code, lang);
  
  Use `ctx.mode === "tui"` before TUI-specific features (`custom()`, component factories, terminal input). Use `ctx.hasUI` before dialog and notification methods that work in both TUI and RPC modes.
  
@@ -29,10 +13,10 @@ index 940cd62..d75e5ce 100644
  ## Examples Reference
 diff --git i/packages/coding-agent/docs/session-bridge.md w/packages/coding-agent/docs/session-bridge.md
 new file mode 100644
-index 0000000..85022a7
+index 0000000..631e9c4
 --- /dev/null
 +++ w/packages/coding-agent/docs/session-bridge.md
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,26 @@
 +# Session bridges
 +
 +A companion extension can attach to the current interactive session without starting another renderer or replacing the terminal UI. Register a synchronous factory with `pi.registerSessionBridge()`, and feature-detect `SESSION_BRIDGE_API_VERSION` from the package namespace before using it.
@@ -52,13 +36,15 @@ index 0000000..85022a7
 +
 +The terminal handle exposes currently mounted extension components, editor text, queued compaction input, render-change subscriptions, notifications, input routing, and complete prompt submission through the stock editor path. Components are the actual live instances. Observers must not dispose them, run their factories again, or start a second terminal input loop. `getVisibleOverlayComponents()` and `dispatchInput()` on the TUI provide visibility and the same input pipeline used by the terminal.
 +
++When present, `terminal.getToolPresentation(id)` returns authored source from a mounted tool row, and `terminal.subscribeToolPresentationChanges(listener)` reports changed call IDs. Feature-detect both methods. The compact title comes from a single-line stock `Text` call renderer, stripped of terminal styling. A final result can expose one stock `Markdown` component, directly or in a small stock `Container` tree with text or spacing siblings. Other components and absent slots remain unrepresented. Reads never run hooks or change expansion. Markdown emitted only by an expanded terminal renderer is unavailable while that terminal row is collapsed.
++
 +A bridge must release its own subscriptions and connections in `session_shutdown`. Reload and session replacement load a fresh extension runtime and bind the new bridge before emitting its `session_start`. Captured contexts belong to the old runtime afterward. Pi retains ownership of session changes, aborts, signals, renderer setup, and disposal.
 +
 +A factory failure is reported as an extension error and leaves the preceding UI context active, so a failed optional companion cannot prevent the local terminal from starting. Callback errors from render-change subscriptions are isolated from terminal rendering.
 +
-+The API exposes terminal component objects, not rendered snapshots or a remote protocol. The companion owns semantic descriptions, network transport, access control, and how unsupported components appear remotely. No module substitutions or load-order priority are required.
++The API exposes terminal component objects and narrow authored tool sources, not rendered snapshots or a remote protocol. The companion owns semantic descriptions, network transport, access control, and how unsupported components appear remotely. No module substitutions or load-order priority are required.
 diff --git i/packages/coding-agent/src/core/agent-session.ts w/packages/coding-agent/src/core/agent-session.ts
-index f76247d..4abd577 100644
+index 3967ae0..04b9c29 100644
 --- i/packages/coding-agent/src/core/agent-session.ts
 +++ w/packages/coding-agent/src/core/agent-session.ts
 @@ -122,6 +122,7 @@ import type { ModelRuntime } from "./model-runtime.ts";
@@ -77,7 +63,7 @@ index f76247d..4abd577 100644
  	mode?: ExtensionMode;
  	commandContextActions?: ExtensionCommandContextActions;
  	abortHandler?: () => void;
-@@ -491,6 +493,7 @@ export class AgentSession {
+@@ -493,6 +495,7 @@ export class AgentSession {
  	private _baseToolsOverride?: Record<string, AgentTool>;
  	private _sessionStartEvent: SessionStartEvent;
  	private _extensionUIContext?: ExtensionUIContext;
@@ -85,7 +71,7 @@ index f76247d..4abd577 100644
  	private _extensionMode: ExtensionMode = "print";
  	private _extensionCommandContextActions?: ExtensionCommandContextActions;
  	private _extensionAbortHandler?: () => void;
-@@ -3411,6 +3414,7 @@ export class AgentSession {
+@@ -3426,6 +3429,7 @@ export class AgentSession {
  	}
  
  	async bindExtensions(bindings: ExtensionBindings): Promise<void> {
@@ -93,7 +79,7 @@ index f76247d..4abd577 100644
  		if (bindings.uiContext !== undefined) {
  			this._extensionUIContext = bindings.uiContext;
  		}
-@@ -3489,13 +3493,21 @@ export class AgentSession {
+@@ -3505,13 +3509,21 @@ export class AgentSession {
  	}
  
  	private _applyExtensionBindings(runner: ExtensionRunner): void {
@@ -119,7 +105,7 @@ index f76247d..4abd577 100644
  
  	private _refreshCurrentModelFromRegistry(): void {
 diff --git i/packages/coding-agent/src/core/extensions/loader.ts w/packages/coding-agent/src/core/extensions/loader.ts
-index e26aeba..ebe11ff 100644
+index 5e0aee1..de64e96 100644
 --- i/packages/coding-agent/src/core/extensions/loader.ts
 +++ w/packages/coding-agent/src/core/extensions/loader.ts
 @@ -18,6 +18,7 @@ import type { ExecOptions } from "../exec.ts";
@@ -130,7 +116,7 @@ index e26aeba..ebe11ff 100644
  import { createSyntheticSourceInfo, getSyntheticPathSource, isSyntheticPath } from "../source-info.ts";
  import { time } from "../timings.ts";
  import type { ModelRouteRequest, VirtualModelDefinition } from "../virtual-models.ts";
-@@ -382,6 +383,13 @@ function createExtensionAPI(
+@@ -384,6 +385,13 @@ function createExtensionAPI(
  			extension.toolRenderers.push(resolver);
  		},
  
@@ -145,7 +131,7 @@ index e26aeba..ebe11ff 100644
  		getFlag(name: string): boolean | string | undefined {
  			assertActive();
 diff --git i/packages/coding-agent/src/core/extensions/runner.ts w/packages/coding-agent/src/core/extensions/runner.ts
-index bf2c638..59c5daa 100644
+index d62cb05..ce7e08e 100644
 --- i/packages/coding-agent/src/core/extensions/runner.ts
 +++ w/packages/coding-agent/src/core/extensions/runner.ts
 @@ -17,6 +17,7 @@ import type { ResourceDiagnostic } from "../diagnostics.ts";
@@ -156,7 +142,7 @@ index bf2c638..59c5daa 100644
  import type { SessionManager } from "../session-manager.ts";
  import {
  	type BuildSystemPromptOptions,
-@@ -569,6 +570,25 @@ export class ExtensionRunner {
+@@ -574,6 +575,25 @@ export class ExtensionRunner {
  		this.reloadHandler = async () => {};
  	}
  
@@ -183,7 +169,7 @@ index bf2c638..59c5daa 100644
  		this.uiContext = uiContext ? this.wrapUIPromptContext(uiContext) : noOpUIContext;
  		this.mode = mode;
 diff --git i/packages/coding-agent/src/core/extensions/types.ts w/packages/coding-agent/src/core/extensions/types.ts
-index 7fcc870..a61291a 100644
+index e17ec8a..c7d0535 100644
 --- i/packages/coding-agent/src/core/extensions/types.ts
 +++ w/packages/coding-agent/src/core/extensions/types.ts
 @@ -69,6 +69,7 @@ import type { McpServerConfig, McpServerRegistry, RegisteredMcpServer } from "..
@@ -194,7 +180,7 @@ index 7fcc870..a61291a 100644
  import type {
  	BranchSummaryEntry,
  	CompactionEntry,
-@@ -1772,6 +1773,9 @@ export interface ExtensionAPI {
+@@ -1780,6 +1781,9 @@ export interface ExtensionAPI {
  	/** Choose how tool calls are drawn. Resolvers run in extension load order. */
  	registerToolRenderer(resolver: ToolRendererResolver): void;
  
@@ -204,7 +190,7 @@ index 7fcc870..a61291a 100644
  	// =========================================================================
  	// Actions
  	// =========================================================================
-@@ -2325,6 +2329,7 @@ export interface Extension {
+@@ -2338,6 +2342,7 @@ export interface Extension {
  	tools: Map<string, RegisteredTool>;
  	messageRenderers: Map<string, MessageRenderer>;
  	toolRenderers?: ToolRendererResolver[];
@@ -214,10 +200,10 @@ index 7fcc870..a61291a 100644
  	commands: Map<string, RegisteredCommand>;
 diff --git i/packages/coding-agent/src/core/session-bridge.ts w/packages/coding-agent/src/core/session-bridge.ts
 new file mode 100644
-index 0000000..405a8c0
+index 0000000..9e6b73c
 --- /dev/null
 +++ w/packages/coding-agent/src/core/session-bridge.ts
-@@ -0,0 +1,35 @@
+@@ -0,0 +1,44 @@
 +import type { Component } from "@earendil-works/pi-tui";
 +import type { AgentSession } from "./agent-session.ts";
 +import type { ExtensionCommandContextActions, ExtensionUIContext } from "./extensions/types.ts";
@@ -230,9 +216,18 @@ index 0000000..405a8c0
 +	title?: string;
 +}
 +
++export interface SessionBridgeToolPresentation {
++	/** Authored title from a compact tool row. */
++	readonly title?: string;
++	/** Source from a supported Markdown result, not rendered terminal lines. */
++	readonly markdown?: string;
++}
++
 +export interface SessionBridgeTerminal {
 +	readonly columns: number;
 +	getComponents(): SessionBridgeComponent[];
++	getToolPresentation?(toolCallId: string): SessionBridgeToolPresentation | undefined;
++	subscribeToolPresentationChanges?(listener: (toolCallId: string) => void): () => void;
 +	getEditorText(): string;
 +	setEditorText(text: string): void;
 +	submit(text: string): Promise<void>;
@@ -254,10 +249,10 @@ index 0000000..405a8c0
 +/** Attach to the existing interactive session; an optional return value wraps extension UI without replacing the terminal. */
 +export type SessionBridgeFactory = (context: SessionBridgeContext) => ExtensionUIContext | undefined;
 diff --git i/packages/coding-agent/src/index.ts w/packages/coding-agent/src/index.ts
-index bfa256a..c58fe5f 100644
+index bfa256a..a62bb77 100644
 --- i/packages/coding-agent/src/index.ts
 +++ w/packages/coding-agent/src/index.ts
-@@ -280,6 +280,13 @@ export {
+@@ -280,6 +280,14 @@ export {
  	createWriteTool,
  	type PromptTemplate,
  } from "./core/sdk.ts";
@@ -267,12 +262,128 @@ index bfa256a..c58fe5f 100644
 +	type SessionBridgeContext,
 +	type SessionBridgeFactory,
 +	type SessionBridgeTerminal,
++	type SessionBridgeToolPresentation,
 +} from "./core/session-bridge.ts";
  export {
  	type BranchSummaryEntry,
  	buildContextEntries,
+diff --git i/packages/coding-agent/src/modes/interactive/components/tool-execution.ts w/packages/coding-agent/src/modes/interactive/components/tool-execution.ts
+index f043d08..8b5dc3b 100644
+--- i/packages/coding-agent/src/modes/interactive/components/tool-execution.ts
++++ w/packages/coding-agent/src/modes/interactive/components/tool-execution.ts
+@@ -4,13 +4,16 @@ import {
+ 	Container,
+ 	getCapabilities,
+ 	Image,
++	Markdown,
+ 	MouseRegion,
+ 	Spacer,
++	stripTerminalSequences,
+ 	Text,
+ 	type TUI,
+ 	type TuiMouseEvent,
+ } from "@earendil-works/pi-tui";
+ import type { ToolDefinition, ToolRenderContext, ToolRenderers } from "../../../core/extensions/types.ts";
++import type { SessionBridgeToolPresentation } from "../../../core/session-bridge.ts";
+ 
+ /** What this component needs from a tool: how to draw it, without executing it. */
+ export type { ToolRenderers };
+@@ -22,6 +25,41 @@ import { keyHint, keyText } from "./keybinding-hints.ts";
+ 
+ const FALLBACK_PREVIEW_LINES = 10;
+ 
++function compactTitle(component: Component | undefined): string | undefined {
++	if (!component || Object.getPrototypeOf(component) !== Text.prototype) return undefined;
++	const source = Text.prototype.getText.call(component as Text);
++	if (typeof source !== "string" || source.length > 4096) return undefined;
++	const title = stripTerminalSequences(source)
++		.replace(/\p{Cc}/gu, (char) => (/\s/.test(char) ? " " : ""))
++		.trim();
++	return /[\r\n]/.test(source) || !title ? undefined : title;
++}
++
++function resultMarkdown(component: Component | undefined): string | undefined {
++	if (!component) return undefined;
++	const pending = [component];
++	let visited = 0;
++	let answer: string | undefined;
++	while (pending.length) {
++		const child = pending.pop();
++		if (!child || ++visited > 32) return undefined;
++		const prototype = Object.getPrototypeOf(child);
++		if (prototype === Markdown.prototype) {
++			if (answer !== undefined) return undefined;
++			const source = Markdown.prototype.getText.call(child as Markdown);
++			if (typeof source !== "string" || source.length > 32_768) return undefined;
++			answer = source;
++		} else if (prototype === Container.prototype) {
++			const children = (child as Container).children;
++			if (!Array.isArray(children) || visited + pending.length + children.length > 32) return undefined;
++			pending.push(...children);
++		} else if (prototype !== Text.prototype && prototype !== Spacer.prototype) {
++			return undefined;
++		}
++	}
++	return answer?.trim() ? answer : undefined;
++}
++
+ export interface ToolExecutionOptions {
+ 	showImages?: boolean;
+ 	imageWidthCells?: number;
+@@ -36,6 +74,8 @@ export class ToolExecutionComponent extends Container {
+ 	private selfRenderHeight = 0;
+ 	private callRendererComponent?: Component;
+ 	private resultRendererComponent?: Component;
++	private presentation?: SessionBridgeToolPresentation;
++	private presentationChanged?: () => void;
+ 	private rendererState: any = {};
+ 	private imageComponents: Image[] = [];
+ 	/** Inputs of imageComponents, so updateDisplay can reuse images and keep their converted PNG data. */
+@@ -103,6 +143,34 @@ export class ToolExecutionComponent extends Container {
+ 		this.updateDisplay();
+ 	}
+ 
++	getToolPresentation(): SessionBridgeToolPresentation | undefined {
++		return this.presentation;
++	}
++
++	observeToolPresentation(listener: () => void): void {
++		this.presentationChanged = listener;
++		this.updateToolPresentation();
++	}
++
++	private updateToolPresentation(): void {
++		if (!this.presentationChanged) return;
++		let title = this.expanded ? this.presentation?.title : undefined;
++		let markdown: string | undefined;
++		try {
++			if (!this.expanded) title = compactTitle(this.callRendererComponent);
++		} catch {
++			/* An unsupported call component cannot hide a supported result. */
++		}
++		try {
++			if (!this.isPartial) markdown = resultMarkdown(this.resultRendererComponent);
++		} catch {
++			/* An unsupported result component cannot hide a supported call. */
++		}
++		if (title === this.presentation?.title && markdown === this.presentation?.markdown) return;
++		this.presentation = title || markdown ? Object.freeze({ title, markdown }) : undefined;
++		this.presentationChanged();
++	}
++
+ 	private getCallRenderer(): ToolDefinition<any, any>["renderCall"] | undefined {
+ 		return this.toolDefinition?.renderCall;
+ 	}
+@@ -399,6 +467,7 @@ export class ToolExecutionComponent extends Container {
+ 		if (this.hasRendererDefinition() && !hasContent && this.imageComponents.length === 0) {
+ 			this.hideComponent = true;
+ 		}
++		this.updateToolPresentation();
+ 	}
+ 
+ 	private getTextOutput(): string {
 diff --git i/packages/coding-agent/src/modes/interactive/interactive-mode.ts w/packages/coding-agent/src/modes/interactive/interactive-mode.ts
-index d8e2390..99f9aa2 100644
+index 2b0a15c..1ab3a94 100644
 --- i/packages/coding-agent/src/modes/interactive/interactive-mode.ts
 +++ w/packages/coding-agent/src/modes/interactive/interactive-mode.ts
 @@ -109,6 +109,7 @@ import { findMatchingProviders } from "../../core/provider-matching.ts";
@@ -283,17 +394,19 @@ index d8e2390..99f9aa2 100644
  import {
  	formatMissingSessionCwdPrompt,
  	getMissingSessionCwdOptions,
-@@ -564,6 +565,9 @@ export class InteractiveMode {
+@@ -616,6 +617,11 @@ export class InteractiveMode {
  
  	// Messages queued while compaction is running
  	private compactionQueuedMessages: CompactionQueuedMessage[] = [];
 +	private sessionBridgeListeners = new Set<() => void>();
++	private sessionBridgeToolRows = new Map<string, ToolExecutionComponent>();
++	private sessionBridgeToolListeners = new Set<(toolCallId: string) => void>();
 +	private sessionBridgeRenderers = new WeakSet<object>();
 +	private sessionBridgeFrameHandlers: (() => void)[] = [];
  
  	// Shutdown state
  	private shutdownRequested = false;
-@@ -918,6 +922,20 @@ export class InteractiveMode {
+@@ -971,6 +977,20 @@ export class InteractiveMode {
  	}
  
  	private mountInteractiveTui(tui: TuiMainScreen | TuiAltScreen, components: readonly Component[]): void {
@@ -314,7 +427,7 @@ index d8e2390..99f9aa2 100644
  		for (const component of components) tui.addChild(component);
  		if (TuiLayouts.isViewportTUI(tui)) {
  			if (!this.fullscreenLayoutRoot) throw new Error("Fullscreen layout is not initialized");
-@@ -2099,6 +2117,7 @@ export class InteractiveMode {
+@@ -2147,6 +2167,7 @@ export class InteractiveMode {
  		const uiContext = this.createExtensionUIContext();
  		await this.session.bindExtensions({
  			uiContext,
@@ -322,7 +435,16 @@ index d8e2390..99f9aa2 100644
  			mode: "tui",
  			abortHandler: () => {
  				this.restoreQueuedMessagesToEditor({ abort: true });
-@@ -2172,6 +2191,65 @@ export class InteractiveMode {
+@@ -2184,7 +2205,7 @@ export class InteractiveMode {
+ 						return { cancelled: true };
+ 					}
+ 
+-					this.chatContainer.clear();
++					this.clearChat();
+ 					this.renderInitialMessages();
+ 					if (result.editorText && !this.editor.getText().trim()) {
+ 						this.editor.setText(result.editorText);
+@@ -2220,6 +2241,72 @@ export class InteractiveMode {
  		this.showStartupNoticesIfNeeded();
  	}
  
@@ -352,6 +474,13 @@ index d8e2390..99f9aa2 100644
 +				}
 +				for (const component of this.renderer.getVisibleOverlayComponents()) add(component, "dialog");
 +				return components;
++			},
++			getToolPresentation: (id) => this.sessionBridgeToolRows.get(id)?.getToolPresentation(),
++			subscribeToolPresentationChanges: (listener) => {
++				this.sessionBridgeToolListeners.add(listener);
++				return () => {
++					this.sessionBridgeToolListeners.delete(listener);
++				};
 +			},
 +			getEditorText: () => this.editor.getExpandedText?.() ?? this.editor.getText(),
 +			setEditorText: (text) => {
@@ -388,7 +517,163 @@ index d8e2390..99f9aa2 100644
  	private applyFullscreenScrollbarSetting(): void {
  		this.transcriptScrollView?.setScrollbar(this.settingsManager.getFullscreenScrollbar());
  	}
-@@ -7281,6 +7359,7 @@ export class InteractiveMode {
+@@ -2395,9 +2482,49 @@ export class InteractiveMode {
+ 		return true;
+ 	}
+ 
++	private notifyToolPresentationChanged(id: string): void {
++		for (const listener of this.sessionBridgeToolListeners) {
++			try {
++				listener(id);
++			} catch (error) {
++				console.error(error);
++			}
++		}
++	}
++
++	private clearChat(): void {
++		this.chatContainer.clear();
++		const previous = this.sessionBridgeToolRows;
++		this.sessionBridgeToolRows = new Map();
++		for (const [id, row] of previous) if (row.getToolPresentation()) this.notifyToolPresentationChanged(id);
++	}
++
++	private addToolRow(name: string, id: string, args: unknown): ToolExecutionComponent {
++		const component = new ToolExecutionComponent(
++			name,
++			id,
++			args,
++			{
++				showImages: this.settingsManager.getShowImages(),
++				imageWidthCells: this.settingsManager.getImageWidthCells(),
++				outputPad: this.outputPad,
++			},
++			this.getRegisteredToolDefinition(name),
++			this.ui,
++			this.sessionManager.getCwd(),
++		);
++		this.chatContainer.addChild(component);
++		this.sessionBridgeToolRows.set(id, component);
++		component.observeToolPresentation(() => {
++			if (this.sessionBridgeToolRows.get(id) === component) this.notifyToolPresentationChanged(id);
++		});
++		component.setExpanded(this.toolOutputExpanded);
++		return component;
++	}
++
+ 	private renderCurrentSessionState(): void {
+ 		this.loadedResourcesContainer.clear();
+-		this.chatContainer.clear();
++		this.clearChat();
+ 		this.pendingMessagesContainer.clear();
+ 		this.pendingBashComponents = [];
+ 		this.compactionQueuedMessages = [];
+@@ -3654,7 +3781,7 @@ export class InteractiveMode {
+ 				} else if (event.entry.type === "compaction") {
+ 					const entries = this.sessionManager.buildContextEntries();
+ 					if (entries[0]?.id !== event.entry.id) break;
+-					this.chatContainer.clear();
++					this.clearChat();
+ 					const branch = this.sessionManager.getBranch();
+ 					const compactionIndex = branch.findIndex((entry) => entry.id === event.entry.id);
+ 					const entriesAfterCompaction = new Set(branch.slice(compactionIndex + 1).map((entry) => entry.id));
+@@ -3720,21 +3847,7 @@ export class InteractiveMode {
+ 					for (const content of this.streamingMessage.content) {
+ 						if (content.type === "toolCall") {
+ 							if (!this.pendingTools.has(content.id)) {
+-								const component = new ToolExecutionComponent(
+-									content.name,
+-									content.id,
+-									content.arguments,
+-									{
+-										showImages: this.settingsManager.getShowImages(),
+-										imageWidthCells: this.settingsManager.getImageWidthCells(),
+-										outputPad: this.outputPad,
+-									},
+-									this.getRegisteredToolDefinition(content.name),
+-									this.ui,
+-									this.sessionManager.getCwd(),
+-								);
+-								component.setExpanded(this.toolOutputExpanded);
+-								this.chatContainer.addChild(component);
++								const component = this.addToolRow(content.name, content.id, content.arguments);
+ 								this.pendingTools.set(content.id, component);
+ 							} else {
+ 								const component = this.pendingTools.get(content.id);
+@@ -3799,21 +3912,7 @@ export class InteractiveMode {
+ 				if (event.parentToolCallId) break;
+ 				let component = this.pendingTools.get(event.toolCallId);
+ 				if (!component) {
+-					component = new ToolExecutionComponent(
+-						event.toolName,
+-						event.toolCallId,
+-						event.args,
+-						{
+-							showImages: this.settingsManager.getShowImages(),
+-							imageWidthCells: this.settingsManager.getImageWidthCells(),
+-							outputPad: this.outputPad,
+-						},
+-						this.getRegisteredToolDefinition(event.toolName),
+-						this.ui,
+-						this.sessionManager.getCwd(),
+-					);
+-					component.setExpanded(this.toolOutputExpanded);
+-					this.chatContainer.addChild(component);
++					component = this.addToolRow(event.toolName, event.toolCallId, event.args);
+ 					this.pendingTools.set(event.toolCallId, component);
+ 				}
+ 				component.markExecutionStarted();
+@@ -3903,7 +4002,7 @@ export class InteractiveMode {
+ 					if (entries[0]?.type !== "compaction") {
+ 						throw new Error("Completed compaction is missing from the session context");
+ 					}
+-					this.chatContainer.clear();
++					this.clearChat();
+ 					// The latest compaction is prepended for model context; append it below at its chronological position.
+ 					this.renderSessionEntries(entries.slice(1));
+ 					this.addMessageToChat(
+@@ -4260,21 +4359,7 @@ export class InteractiveMode {
+ 				// Render tool call components
+ 				for (const content of message.content) {
+ 					if (content.type === "toolCall") {
+-						const component = new ToolExecutionComponent(
+-							content.name,
+-							content.id,
+-							content.arguments,
+-							{
+-								showImages: this.settingsManager.getShowImages(),
+-								imageWidthCells: this.settingsManager.getImageWidthCells(),
+-								outputPad: this.outputPad,
+-							},
+-							this.getRegisteredToolDefinition(content.name),
+-							this.ui,
+-							this.sessionManager.getCwd(),
+-						);
+-						component.setExpanded(this.toolOutputExpanded);
+-						this.chatContainer.addChild(component);
++						const component = this.addToolRow(content.name, content.id, content.arguments);
+ 
+ 						if (message.stopReason === "aborted" || message.stopReason === "error") {
+ 							let errorMessage: string;
+@@ -4496,7 +4581,7 @@ export class InteractiveMode {
+ 	}
+ 
+ 	private rebuildChatFromMessages(): void {
+-		this.chatContainer.clear();
++		this.clearChat();
+ 		this.renderSessionEntries(this.sessionManager.buildContextEntries());
+ 	}
+ 
+@@ -5913,7 +5998,7 @@ export class InteractiveMode {
+ 						}
+ 
+ 						// Update UI
+-						this.chatContainer.clear();
++						this.clearChat();
+ 						this.renderInitialMessages();
+ 						if (result.editorText && !this.editor.getText().trim()) {
+ 							this.editor.setText(result.editorText);
+@@ -7343,6 +7428,7 @@ export class InteractiveMode {
  	}
  
  	stop(fullscreenExitOutput = this.settingsManager.getFullscreenExitOutput()): void {
@@ -398,13 +683,15 @@ index d8e2390..99f9aa2 100644
  			this.ui.terminal.setProgress(false);
 diff --git i/packages/coding-agent/test/session-bridge.test.ts w/packages/coding-agent/test/session-bridge.test.ts
 new file mode 100644
-index 0000000..085517b
+index 0000000..2a9fb09
 --- /dev/null
 +++ w/packages/coding-agent/test/session-bridge.test.ts
-@@ -0,0 +1,141 @@
+@@ -0,0 +1,242 @@
 +import { mkdtempSync, rmSync } from "node:fs";
 +import { tmpdir } from "node:os";
 +import { join } from "node:path";
++import { Container, Markdown, Spacer, Text } from "@earendil-works/pi-tui";
++import { Type } from "typebox";
 +import { afterEach, describe, expect, it } from "vitest";
 +import { VirtualTerminal } from "../../tui/test/virtual-terminal.ts";
 +import {
@@ -417,7 +704,7 @@ index 0000000..085517b
 +import { SessionManager } from "../src/core/session-manager.ts";
 +import { SettingsManager } from "../src/core/settings-manager.ts";
 +import { InteractiveMode } from "../src/modes/interactive/interactive-mode.ts";
-+import { initTheme, stopThemeWatcher } from "../src/modes/interactive/theme/theme.ts";
++import { getMarkdownTheme, initTheme, stopThemeWatcher } from "../src/modes/interactive/theme/theme.ts";
 +
 +const cleanup: (() => Promise<void> | void)[] = [];
 +afterEach(async () => {
@@ -442,7 +729,12 @@ index 0000000..085517b
 +				},
 +			});
 +			return {
-+				...(await createAgentSessionFromServices({ services, sessionManager, sessionStartEvent, noTools: "all" })),
++				...(await createAgentSessionFromServices({
++					services,
++					sessionManager,
++					sessionStartEvent,
++					noTools: "builtin",
++				})),
 +				services,
 +				diagnostics: services.diagnostics,
 +			};
@@ -488,6 +780,100 @@ index 0000000..085517b
 +		).toEqual(["stock footer still works"]);
 +		await terminal.waitForRender();
 +		expect(terminal.getViewport().join("\n")).toContain("stock footer still works");
++	});
++
++	it("observes authored slots from the live tool row without rerunning its hooks or laying it out", async () => {
++		const bridgeContexts: SessionBridgeContext[] = [];
++		const changed: string[] = [];
++		let hookCalls = 0;
++		let layoutCalls = 0;
++		let expandTools = (_expanded: boolean) => {};
++		const { mode, terminal } = await createMode((pi) => {
++			pi.on("session_start", (_event, ctx) => {
++				expandTools = (expanded) => ctx.ui.setToolsExpanded(expanded);
++			});
++			pi.registerSessionBridge((context) => {
++				bridgeContexts.push(context);
++				context.terminal.subscribeToolPresentationChanges?.((id) => changed.push(id));
++			});
++			pi.registerTool({
++				name: "fixture_tool",
++				label: "Fixture",
++				description: "A fixture for the live tool row",
++				parameters: Type.Object({}),
++				async execute() {
++					return { content: [], details: {} };
++				},
++				renderCall(_args, theme, context) {
++					hookCalls++;
++					const title = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
++					title.setText(
++						theme.fg(
++							"accent",
++							context.expanded ? "expanded header" : `run task${context.state.alias ? " · deep" : ""}`,
++						),
++					);
++					return title;
++				},
++				renderResult(result, { expanded, isPartial }, _theme, context) {
++					hookCalls++;
++					const detail = result.details as { alias?: string; custom?: boolean; expandedOnly?: boolean };
++					if (detail.alias && !context.state.alias) {
++						context.state.alias = detail.alias;
++						context.invalidate();
++					}
++					if (isPartial || detail.custom || (detail.expandedOnly && !expanded)) {
++						return {
++							invalidate() {},
++							render() {
++								layoutCalls++;
++								return ["custom result"];
++							},
++						};
++					}
++					const panel = new Container();
++					panel.addChild(new Text("metadata", 0, 0));
++					panel.addChild(new Spacer(1));
++					panel.addChild(new Markdown("**authored answer**\n\nSecond paragraph.", 0, 0, getMarkdownTheme()));
++					return panel;
++				},
++			});
++		});
++		const bridge = bridgeContexts[0].terminal;
++		const key = { toolName: "fixture_tool", toolCallId: "test-call" };
++		const present = () => {
++			const before = [hookCalls, layoutCalls];
++			const value = bridge.getToolPresentation?.(key.toolCallId);
++			expect([hookCalls, layoutCalls]).toEqual(before);
++			return value;
++		};
++		await mode["handleEvent"]({ type: "tool_execution_start", ...key, args: {} });
++		expect(present()).toEqual({ title: "run task" });
++		await mode["handleEvent"]({
++			type: "tool_execution_update",
++			...key,
++			args: {},
++			partialResult: { content: [], details: { alias: "deep" } },
++		});
++		expect(present()).toEqual({ title: "run task · deep" });
++		expect(changed).toEqual([key.toolCallId, key.toolCallId]);
++		await mode["handleEvent"]({
++			type: "tool_execution_end",
++			...key,
++			result: { content: [], details: { expandedOnly: true } },
++			isError: false,
++		});
++		expect(present()).toEqual({ title: "run task · deep" });
++		await terminal.waitForRender();
++		expect(terminal.getViewport().join("\n")).toContain("custom result");
++		expandTools(true);
++		expect(present()).toEqual({ title: "run task · deep", markdown: "**authored answer**\n\nSecond paragraph." });
++		await terminal.waitForRender();
++		expect(terminal.getViewport().join("\n")).toContain("expanded header");
++		expandTools(false);
++		expect(present()).toEqual({ title: "run task · deep" });
++		await bridgeContexts[0].actions.newSession();
++		expect(present()).toBeUndefined();
 +	});
 +
 +	it("rebinds the bridge before reload session_start and preserves the stock base UI", async () => {
@@ -543,11 +929,43 @@ index 0000000..085517b
 +		expect(terminal.getViewport().join("\n")).toContain("still interactive");
 +	});
 +});
+diff --git i/packages/tui/src/components/markdown.ts w/packages/tui/src/components/markdown.ts
+index 5add5a7..ec3035c 100644
+--- i/packages/tui/src/components/markdown.ts
++++ w/packages/tui/src/components/markdown.ts
+@@ -352,6 +352,11 @@ export class Markdown implements Component {
+ 		this.options = options ? { ...options } : {};
+ 	}
+ 
++	/** The Markdown source before tokenizing or layout. */
++	getText(): string {
++		return this.text;
++	}
++
+ 	setText(text: string): void {
+ 		this.text = text;
+ 		this.clearRenderCache();
+diff --git i/packages/tui/src/components/text.ts w/packages/tui/src/components/text.ts
+index 26740c5..a2957b4 100644
+--- i/packages/tui/src/components/text.ts
++++ w/packages/tui/src/components/text.ts
+@@ -22,6 +22,11 @@ export class Text implements Component {
+ 		this.customBgFn = customBgFn;
+ 	}
+ 
++	/** The source before wrapping and padding. */
++	getText(): string {
++		return this.text;
++	}
++
+ 	setText(text: string): void {
+ 		// Renderers often set the same text on every update; keep the wrapped lines then.
+ 		if (text === this.text) return;
 diff --git i/packages/tui/src/tui.ts w/packages/tui/src/tui.ts
-index fe0f2c7..9b2d6ca 100644
+index 6672529..61ae8d1 100644
 --- i/packages/tui/src/tui.ts
 +++ w/packages/tui/src/tui.ts
-@@ -489,6 +489,8 @@ export interface TUI extends Component {
+@@ -566,6 +566,8 @@ export interface TUI extends Component {
  	renderNow(force?: boolean): void;
  	requestRender(force?: boolean): void;
  	addInputListener(listener: TuiInputListener): () => void;
@@ -556,7 +974,7 @@ index fe0f2c7..9b2d6ca 100644
  	removeInputListener(listener: TuiInputListener): void;
  	onTerminalColorSchemeChange(listener: (scheme: TerminalColorScheme) => void): () => void;
  	setTerminalColorSchemeNotifications(enabled: boolean): void;
-@@ -544,6 +546,42 @@ export abstract class TuiBase extends Container implements TUI {
+@@ -637,6 +639,42 @@ export abstract class TuiBase extends Container implements TUI {
  	get hasOverlayEntries(): boolean {
  		return this.overlayStack.length > 0;
  	}
@@ -599,15 +1017,15 @@ index fe0f2c7..9b2d6ca 100644
  	private overlayFocusRestore: OverlayFocusRestoreState = { status: "inactive" };
  
  	constructor(terminal: Terminal, showHardwareCursor?: boolean, logDirectory?: string) {
-@@ -1023,6 +1061,7 @@ export abstract class TuiBase extends Container implements TUI {
+@@ -1141,6 +1179,7 @@ export abstract class TuiBase extends Container implements TUI {
  	}
  
  	renderNow(force = false): void {
 +		this.notifyFrame();
  		if (force) this.resetRenderState();
+ 		this.contentChanged = true;
  		this.renderRequested = false;
- 		this.cancelRenderTimer();
-@@ -1031,6 +1070,7 @@ export abstract class TuiBase extends Container implements TUI {
+@@ -1150,6 +1189,7 @@ export abstract class TuiBase extends Container implements TUI {
  	}
  
  	requestRender(force = false): void {
@@ -615,7 +1033,7 @@ index fe0f2c7..9b2d6ca 100644
  		if (force) {
  			this.resetRenderState();
  			this.requestImmediateRender();
-@@ -1058,8 +1098,7 @@ export abstract class TuiBase extends Container implements TUI {
+@@ -1184,8 +1224,7 @@ export abstract class TuiBase extends Container implements TUI {
  		});
  	}
  

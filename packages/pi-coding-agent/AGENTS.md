@@ -18,7 +18,7 @@ Built from the `earendil-works/pi-mono` monorepo with `buildNpmPackage`, pinned 
 
 ## Runtime Layout
 
-`installPhase` copies `node_modules` and `packages/` into `$out/lib/pi-coding-agent` and writes `$out/bin/pi` as a one-line ESM shim importing `packages/coding-agent/dist/cli.js`. npm links app workspaces into `node_modules` (`p2` from `apps/p2` since 1.5.2); those targets are not shipped, so the copy drops dangling top-level links or the fixup phase fails on them. The wrapper adds `nodejs_22` plus `firefox`/`geckodriver` for Firefox-based fetching. Camoufox downloads an upstream browser binary, so the wrapper must expose its runtime libraries with `LD_LIBRARY_PATH`; launch testing found `alsa-lib`, `gtk3`, and `libX11` sufficient on x86_64 Linux. The `pixman`/`cairo`/`pango`/`libjpeg`/`giflib`/`librsvg` build inputs serve the browser path too.
+`installPhase` copies `node_modules` and `packages/` into `$out/lib/pi-coding-agent` and writes `$out/bin/pi` as a one-line ESM shim importing `packages/coding-agent/dist/cli.js`. npm links unshipped app workspaces under both `node_modules/` and package scopes (`@earendil-works/p3` since 1.6.1); clean dangling links at both depths before Nix fixup. The wrapper adds `nodejs_22` plus `firefox`/`geckodriver` for Firefox-based fetching. Camoufox downloads an upstream browser binary, so the wrapper must expose its runtime libraries with `LD_LIBRARY_PATH`; launch testing found `alsa-lib`, `gtk3`, and `libX11` sufficient on x86_64 Linux. The `pixman`/`cairo`/`pango`/`libjpeg`/`giflib`/`librsvg` build inputs serve the browser path too.
 
 ## Session Bridge Patch
 

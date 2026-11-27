@@ -22,10 +22,10 @@
 }:
 
 let
-  version = "1.5.2";
+  version = "1.6.1";
   aiModelData = fetchurl {
     url = "https://registry.npmjs.org/@earendil-works/pi-ai/-/pi-ai-${version}.tgz";
-    hash = "sha256-1XFe+oNMI7/fEKBCtJ307hacyZAAvxbXmY+rLVM7Rfg=";
+    hash = "sha256-GSxAe9acBjWMaFGapikK3INisTK+6RF0gMdgRFbVBzs=";
   };
 in
 buildNpmPackage rec {
@@ -36,10 +36,10 @@ buildNpmPackage rec {
     owner = "earendil-works";
     repo = "pi-mono";
     rev = "v${version}";
-    hash = "sha256-0dKtABQqfvCLF0WOydu5rpycMqC+N8Pc9Ex4BWKElyw=";
+    hash = "sha256-0sJNgCA6p1ZwsxI3tumtPu2LEqECt1Hqv1jQ+ASe2EY=";
   };
 
-  npmDepsHash = "sha256-uHehffbEB2uU9U9uSpfWojzxvQyqeicbh/esCwk4neQ=";
+  npmDepsHash = "sha256-WLez4/tAmJIQysd/0J6qHm64vo6zCgaaubrtcoVXBsk=";
 
   # Session bridge API - lets pi-remote attach to the stock interactive session as a client.
   # Rebase on every version bump; the tests in the patch are not run by this build.
@@ -103,8 +103,8 @@ buildNpmPackage rec {
       cp -r node_modules $out/lib/pi-coding-agent/
       cp -r packages $out/lib/pi-coding-agent/
 
-      # Workspace Link Cleanup - npm links apps/* into node_modules, and apps/ is a private app the CLI never loads.
-      find $out/lib/pi-coding-agent/node_modules -maxdepth 1 -xtype l -delete
+      # Workspace Link Cleanup - npm also links unshipped apps under scoped directories, e.g. @earendil-works/p3.
+      find $out/lib/pi-coding-agent/node_modules -maxdepth 2 -xtype l -delete
 
       cat > $out/bin/pi <<EOF
     #!${nodejs}/bin/node
