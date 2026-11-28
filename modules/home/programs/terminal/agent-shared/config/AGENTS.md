@@ -61,16 +61,10 @@ Default to a fresh, isolated subagent for a code or PR review unless the user re
 
 To validate fixes, you may resume the original reviewer with the accepted findings and expected behavior. Report that result as **fix verification**. Reserve **final approval** for a fresh blind reviewer that approves the entire current change in its first response, without clarification, fixes, or follow-up prompts. Report the revision reviewed.
 
-## Tests During Architecture Changes
+## Writing and Auditing Tests
 
-Existing tests are evidence of intended behavior, not a fixed specification. Each one captures either a live contract or an assumption from a superseded design; deciding which is part of the work, not an obstacle to it.
-
-- **Name the contract.** State what behavior a test protects. A test that cannot be tied to a requirement, public interface, or invariant is a candidate for replacement.
-- **Disposition deliberately.** Keep tests for behavior that must still hold; adapt tests whose intent holds but whose assumed internals changed; replace or remove tests bound to a retired structure.
-- **Judge by requirement, not pass state.** A red test resolves by asserting the contract the new design establishes, or by being rewritten to it — not by faithfully porting the old assertion.
-- **Remove obsolete tests** alongside the structure they covered, rather than keeping them green through adapters, shims, or compatibility layers.
-- **State the change.** When an expectation moves, say which requirement changed or which assumption no longer holds.
-- **Report dispositions** once a change touches more than a couple of tests — see the `test-disposition` skill.
+- Use `writing-tests` **before adding tests**, including in delegated feature and bug-fix work. Name the failure the existing suite would miss and the simplest layer that can observe it. When test code outgrows the implementation, review the whole branch, including fixtures and helpers; size is a prompt to inspect, not a quota.
+- Use `auditing-tests` when trimming a suite or deciding what should survive a redesign. Judge tests by the supported behavior, not their pass state. For each meaningful cut, name the surviving test or the protection deliberately dropped.
 
 ## Principles
 

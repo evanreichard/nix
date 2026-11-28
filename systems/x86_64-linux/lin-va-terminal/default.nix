@@ -36,6 +36,7 @@ in
     };
 
     services = {
+      mounts.enableMedia = true;
       avahi = enabled;
       mosh = enabled;
       openssh = enabled;

@@ -43,7 +43,7 @@ Present the target state and its contract changes to the user before implementin
 
 ### 5. Test dispositions
 
-Run the `test-disposition` skill against tests coupled to the affected components, using the target state as the authority for what each test becomes.
+Use `auditing-tests` to decide which existing tests still protect the target contracts. Use `writing-tests` for any contract left uncovered.
 
 ### 6. Implement and validate
 
