@@ -119,7 +119,7 @@ let
       }))
     ];
     balanced = [
-      (route "openai-codex" "gpt-6.2-sol" "medium" (reserve {
+      (route "openai-codex" "gpt-6.1-sol" "medium" (reserve {
         rolling = null;
         weekly = null;
       }))
@@ -133,7 +133,7 @@ let
       }))
     ];
     deep = [
-      (route "openai-codex" "gpt-6.2-sol" "high" (reserve {
+      (route "openai-codex" "gpt-6.1-sol" "high" (reserve {
         rolling = null;
         weekly = null;
       }))
