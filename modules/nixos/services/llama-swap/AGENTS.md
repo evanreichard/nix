@@ -80,28 +80,30 @@ claim that arbitrary long-context tasks retain short-context quality.
 
 ## Qwen4-35B-A3B (llama.cpp, Unsloth)
 
-The 3090 UD-Q4_K_XL profile uses both shards from Unsloth revision
-`742bc191ff171a5678cc369d5d82436612426e23`, checksum-verified under
-`/mnt/ssd/Models/Qwen4/UD-Q4_K_XL/`. The second shard is the 11.5 GB IQ4_NL Engram
-lookup table, not another expert shard. CPU placement with mmap and lazy loading preserves
-its contents and reads rows on demand; host page-cache warmth affects timings. This is
+Both VL profiles share the checksum-verified UD-Q4_K_XL shards under
+`/mnt/ssd/Models/Qwen4/UD-Q4_K_XL/`, originally downloaded at Unsloth revision
+`742bc191ff171a5678cc369d5d82436612426e23` (upstream no longer resolves that revision).
+The second shard is the 11.5 GB IQ4_NL Engram lookup table, not another expert shard;
+CPU mmap/lazy placement reads its rows on demand without changing its contents. This is
 unrelated to speculative `ngram-*` modes.
 
-On b12973 at 262,144 context, one slot, q8 K/V and six CPU threads, the 14,000 MiB GPU
-expert cache with all 40 expert layers CPU-backed and MTP depth 1 measured 80/131 tok/s
-on first/repeated 384-token short probes. At 235,805 prompt tokens it measured 54/55 tok/s
-for 384 output tokens, with 868 MiB VRAM free; cold-prefix prefill was 426 tok/s (553 s).
-A separate 260,010-token prompt retrieved a reference near 40K depth and generated 384
-tokens at 39/58 tok/s on first/repeated runs, with at least 866 MiB free in 3-second VRAM
-samples. Its cold prefill took 1,520 s (171 tok/s): this profile favors decode over cold
-prefill. These synthetic probes do not establish broad long-context quality or typical
-multi-turn cache hit rates. Tool-call round trip and all published effort modes passed.
+The CPU-only projector is `/mnt/ssd/Models/Qwen4/mmproj-BF16.gguf`, pinned separately to
+revision `85a51187d937d87d799be9a10fa30732ee31432c`, SHA-256
+`db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e` (902,822,144 bytes).
+`--mmproj-device none` keeps the encoder on CPU; it adds host memory/startup cost and
+image-encoding latency rather than occupying the text model's GPU weight budget. b12973
+successfully recognized red/blue 512×512 fixtures with this projector and the older body
+in both profiles; encoder logs confirmed the CPU backend.
 
-Fixed offload (`-ncmoe 9`, no MTP) measured 75 short / 33 deep tok/s; a 16,000 MiB cache
-without MTP measured 30–37 deep and MTP depth 2 with the 14,000 MiB cache measured
-46–48 deep. Making Engram resident changed short-probe speed by less than 1%, so lazy
-loading stays on. Keep the cache/MTP tradeoff: the head and its context consume memory
-that could otherwise cache experts.
+On b12973, both 524,288-context allocations were screened at 2K/8K and compared using
+the same cold 63,974-token mixed source-code prompt with 384 output tokens, thinking off.
+Before adding vision, the 3090's 5,500 MiB expert cache with CPU share 0.5 and 4,096-token
+microbatches measured 742 prefill / 38.9 decode tok/s (weighted cold score 106 s). The
+70:30 dual layer split, all body experts GPU-resident and 256-token microbatches, measured
+1,550 / 55.3 tok/s (score 55 s). Ngram-simple did not materially improve that dual probe.
+These are 64K-depth measurements, not full-512K throughput or quality validation; both
+keep q8 K/V, one slot, and six CPU threads. Full-depth runs need the tuning skill's budget
+check. Earlier repetitive-archive and cached-repeat figures are different workloads.
 
 The native request-level effort control accepts `none` as an alias for `off`, plus `low`,
 `high`, and `xhigh`; all were API-probed. Preserve-thinking stays enabled in the server
