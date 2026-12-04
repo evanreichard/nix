@@ -34,11 +34,17 @@ Run inference on `10.0.20.100` (`lin-va-desktop`) over `ssh -o BatchMode=yes`; s
 2. Screen at **2K → 8K → comparison depth** (usually 32K/64K), keeping the intended context
    allocation fixed. Expand promising candidates rather than filling every candidate to
    maximum context. The helper automatically screens prefixes of the chosen workload.
-3. Feasibility gates are **≤600 seconds cold prefill at full intended context** and
-   **≥20 generation tok/s at that depth**. Small-depth success is only screening evidence.
-   Project full-prefill cost before expanding; linear projections are estimates, not proof.
-   If measured/projected performance misses a gate, **stop and consult the user**: relax a
-   constraint, reduce context, try a specific alternative, or stop. No automatic long retry.
+3. Feasibility gates are **≥500 cold-prefill tok/s**, checked at **8K+ prompt depth**, and
+   **≥20 generation tok/s**. A 2K screen diagnoses gross issues; it does not reject a near-floor
+   prefill result. Tiny probes have no ranking score. Small-depth success does not prove
+   full-depth speed or quality.
+   Before expanding, project the **next actual request in the ladder**, not the whole
+   allocation or a distant final stage. A cheap 8K screen can still refine a pessimistic
+   2K estimate. Consult if the next request projects beyond **600 seconds wall time**, a measured gate fails,
+   or the hard timeout fires. Full-context projections remain informational: a 512K allocation
+   alone is not a request to fill 512K. Linear projections are estimates, not proof.
+   Ask whether to try a specific alternative, relax a constraint, reduce context, or stop;
+   no automatic long retry.
    On timeout, verify cancellation and stop the isolated probe if it remains active;
    disconnecting the client alone does not prove the GPU request ended.
 4. Score feasible **cold prefixes only**: `prefill_seconds + 2 * generation_seconds`, lower wins.
@@ -69,11 +75,12 @@ Run from the repository root; relative paths below are under this skill director
   64K-token `deep` prompt, 384 output tokens, one run and generation weight 2. It tokenizes
   the rendered chat before inference and verifies final usage. `--prompt-file PATH` uses
   a local UTF-8 workload unchanged instead; its measured size replaces `--depth`.
-- `--max-prefill-seconds` defaults to 600; `--min-generation-tps` defaults to 20. The request
-  timeout allows that prefill plus output tokens / minimum rate (~619 s for 384 tokens).
-  `--budget-seconds` can set a stricter total ceiling. Exit **2** means consult the user;
-  screen/failed-gate records have diagnostics but no ranking score. Increase limits only
-  with approval; full-context finalists also need approval if projected over budget.
+- Defaults: `--min-prefill-tps 500`, `--prefill-sample-tokens 8000`,
+  `--min-generation-tps 20`, `--budget-seconds 600`. The budget covers one actual request's
+  prefill **and** generation; it is independent of the weighted score. Exit **2** means
+  consult the user. Screening/undersized/failed-gate records have diagnostics but no ranking
+  score. Change limits only with approval; full-depth finalists require consultation before
+  any projected over-budget request.
 - `--backend llama-cpp` requires a fresh standalone single-slot server. It verifies actual
   allocation via the loaded `/models/sse` event plus usable slot capacity from `/props`,
   uses exact backend timings, and disables prompt caching per request. Slot capacity alone

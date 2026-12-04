@@ -131,11 +131,12 @@ below it with busy CPU cores means compute-bound.
 
 ### Benchmark comparisons
 
-Default gates: **Q4-class or better**, **full-context cold prefill ≤600 s**, and **full-depth
-decode ≥20 tok/s**. Start with 2K/8K screening prefixes, then compare at 32K/64K; full-depth
-validation belongs to finalists. Preserve the target allocation throughout. Stop and consult
-before projected over-budget work or after a timeout/failed gate; a fast small probe is not
-proof of full-depth performance.
+Default gates: **Q4-class or better**, **cold prefill ≥500 tok/s at 8K+ prompt depth**, and
+**decode ≥20 tok/s**. Start with 2K/8K screening prefixes, then compare at 32K/64K; full-depth
+validation belongs to finalists. Preserve the target allocation throughout, but project only
+the actual requested workload for the **600-second per-request wall-time guard**. A hypothetical
+full-allocation fill does not veto a smaller request. Stop and consult before an over-budget
+request or after a timeout/failed gate; a fast small probe is not proof of full-depth speed.
 
 Rank feasible **cold-prefix only** workloads, lower is better:
 `score = prefill_seconds + 2 * generation_seconds`, at fixed measured input/output counts.
@@ -145,9 +146,10 @@ The shared `scripts/bench.sh` requires `--context N` and caller-verified `--quan
 (or better). `--backend llama-cpp|vllm` selects metadata/tokenization, `--depth N` targets
 total rendered chat tokens, `--tokens N` defaults to 384, `--repeat N` defaults to 1, and
 `--generation-weight W` defaults to 2. It automatically screens 2K/8K prefixes first;
-JSONL labels those separately without ranking scores. `--max-prefill-seconds 600` and
-`--min-generation-tps 20` set gates; the total request ceiling also allows generation at
-that minimum rate. Exit 2 requires user consultation, not an automatic larger timeout.
+JSONL labels those separately without ranking scores. `--min-prefill-tps 500` applies once
+`--prefill-sample-tokens 8000` is reached; smaller workloads remain diagnostics, not rankings.
+`--min-generation-tps 20` and `--budget-seconds 600` set the decode floor and actual-request
+timeout. Exit 2 requires user consultation, not an automatic larger timeout.
 
 - Every repeat is cold with respect to prefix/KV reuse, even after kernel warmup; cold prefix
   does not mean dropping OS weight pages. Abort on cached-prefix reuse, insufficient output,

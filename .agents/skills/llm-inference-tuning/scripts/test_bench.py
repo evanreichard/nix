@@ -104,6 +104,8 @@ class RunnerTests(unittest.TestCase):
                             result["timings"]["predicted_ms"] = 30000
                         elif test.corrupt == "slow_prefill":
                             result["timings"]["prompt_ms"] = 601000
+                        elif test.corrupt == "borderline_prefill":
+                            result["timings"]["prompt_ms"] = count / 477 * 1000
                     self.send(result)
 
             def send(self, body, status=200, sse=False):
@@ -124,7 +126,8 @@ class RunnerTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.output = Path(self.temp.name) / "result"
         self.argv = ["--port", str(self.server.server_port), "--context", "2048",
-                     "--quant-class", "Q4", "--depth", "512", "--repeat", "2", "--output-dir", str(self.output)]
+                     "--quant-class", "Q4", "--depth", "600", "--repeat", "2",
+                     "--prefill-sample-tokens", "256", "--output-dir", str(self.output)]
 
     def tearDown(self):
         self.server.shutdown()
@@ -150,7 +153,7 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(len(results), 2)
         for result in results:
             self.assertEqual(result["score_seconds"], 5)
-            self.assertLessEqual(abs(result["prompt_tokens"] - 512), 32)
+            self.assertLessEqual(abs(result["prompt_tokens"] - 600), 32)
             self.assertEqual(result["cached_tokens"], 0)
         self.assertEqual(results[0]["prompt_sha256"], results[1]["prompt_sha256"])
         self.assertEqual(len(list(self.output.glob("*.response.json"))), 2)
@@ -170,7 +173,7 @@ class RunnerTests(unittest.TestCase):
         self.context = 16384
         argv = self.argv.copy()
         argv[argv.index("2048")] = "16384"
-        argv[argv.index("512")] = "12000"
+        argv[argv.index("600")] = "12000"
         with contextlib.redirect_stdout(io.StringIO()) as output:
             bench.main(argv)
         rows = [json.loads(line) for line in output.getvalue().splitlines()]
@@ -181,11 +184,62 @@ class RunnerTests(unittest.TestCase):
         self.assertLess(rows[1]["prompt_tokens"], rows[2]["prompt_tokens"])
         self.assertEqual(rows[2]["score_seconds"], 5)
 
+    def test_full_allocation_projection_does_not_veto_small_actual_request(self):
+        self.context = 2097152
+        argv = self.argv.copy()
+        argv[argv.index("2048")] = str(self.context)
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            bench.main(argv)
+        rows = [json.loads(line) for line in output.getvalue().splitlines()]
+        self.assertGreater(rows[0]["projected_full_prefill_seconds"], 600)
+        self.assertEqual(rows[0]["status"], "ok")
+        self.assertEqual(rows[0]["score_seconds"], 5)
+
+    def test_prefill_floor_waits_for_sufficient_depth(self):
+        self.context = 16384
+        self.corrupt = "borderline_prefill"
+        argv = self.argv.copy()
+        argv[argv.index("2048")] = str(self.context)
+        argv[argv.index("600")] = "12000"
+        argv[argv.index("256")] = "8000"
+        with self.assertRaises(bench.ConsultRequired), contextlib.redirect_stdout(io.StringIO()) as output:
+            bench.main(argv)
+        rows = [json.loads(line) for line in output.getvalue().splitlines()]
+        self.assertEqual(len(rows), 2)
+        self.assertFalse(rows[0]["prefill_gate_checked"])
+        self.assertEqual(rows[0]["status"], "ok")
+        self.assertTrue(rows[1]["prefill_gate_checked"])
+        self.assertEqual(rows[1]["status"], "consult_user")
+        self.assertNotIn("score_seconds", rows[1])
+
+    def test_tiny_diagnostic_has_no_ranking_score(self):
+        argv = self.argv.copy()
+        argv[argv.index("256")] = "8000"
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            bench.main(argv)
+        row = json.loads(output.getvalue().splitlines()[0])
+        self.assertFalse(row["prefill_gate_checked"])
+        self.assertNotIn("score_seconds", row)
+
+    def test_cheap_next_stage_runs_even_if_distant_target_projects_over_budget(self):
+        self.context = 65536
+        argv = self.argv.copy()
+        argv[argv.index("2048")] = str(self.context)
+        argv[argv.index("600")] = "50000"
+        with self.assertRaises(bench.ConsultRequired), contextlib.redirect_stdout(io.StringIO()) as output:
+            bench.main(argv + ["--budget-seconds", "8"])
+        rows = [json.loads(line) for line in output.getvalue().splitlines()]
+        self.assertEqual(len(rows), 2)
+        self.assertGreater(rows[0]["projected_target_seconds"], 8)
+        self.assertLess(rows[0]["projected_next_request_seconds"], 8)
+        self.assertEqual(rows[0]["status"], "ok")
+        self.assertEqual(rows[1]["status"], "consult_user")
+
     def test_bad_projection_stops_before_expensive_request(self):
         self.context = 16384
         argv = self.argv.copy()
         argv[argv.index("2048")] = "16384"
-        argv[argv.index("512")] = "12000"
+        argv[argv.index("600")] = "12000"
         with self.assertRaises(bench.ConsultRequired), contextlib.redirect_stdout(io.StringIO()):
             bench.main(argv + ["--budget-seconds", "3"])
         measured = [body for path, body in self.requests if path.endswith("completions") and body["max_tokens"] == 384]

@@ -255,20 +255,19 @@ def arguments(argv=None):
     parser.add_argument("--extra-json", default="{}", help="Model-specific thinking controls or sampling settings")
     parser.add_argument("--label", default="probe")
     parser.add_argument("--output-dir", type=Path)
-    parser.add_argument("--max-prefill-seconds", type=float, default=600, help="Maximum full-context cold prefill; exceeding it requires user consultation")
+    parser.add_argument("--min-prefill-tps", type=float, default=500, help="Minimum measured cold-prefill rate at sufficient sample depth")
+    parser.add_argument("--prefill-sample-tokens", type=int, default=8000, help="Minimum prompt size for the prefill gate and ranking")
     parser.add_argument("--min-generation-tps", type=float, default=20, help="Minimum measured decode rate; small-depth success does not prove full-depth speed")
-    parser.add_argument("--budget-seconds", type=float, help="Optional stricter whole-request wall-time ceiling")
+    parser.add_argument("--budget-seconds", type=float, default=600, help="Whole-request wall-time ceiling; consult before a projected over-budget request")
     parser.add_argument("--timeout", type=float, help="Optional shorter transport timeout")
     args = parser.parse_args(argv)
     if args.context <= args.tokens or args.depth < 1 or args.tokens < 384 or args.repeat < 1:
         parser.error("context must exceed output tokens; depth/repeat positive; tokens at least 384")
-    for name in ("max_prefill_seconds", "min_generation_tps"):
+    for name in ("min_prefill_tps", "min_generation_tps", "budget_seconds"):
         if not math.isfinite(getattr(args, name)) or getattr(args, name) <= 0:
             parser.error(f"{name.replace('_', '-')} must be finite and positive")
-    ceiling = args.max_prefill_seconds + args.tokens / args.min_generation_tps
-    if args.budget_seconds is not None and (not math.isfinite(args.budget_seconds) or args.budget_seconds <= 0):
-        parser.error("budget-seconds must be finite and positive")
-    args.budget_seconds = min(args.budget_seconds or ceiling, ceiling)
+    if args.prefill_sample_tokens < 1:
+        parser.error("prefill-sample-tokens must be positive")
     if args.timeout is not None and (not math.isfinite(args.timeout) or args.timeout <= 0):
         parser.error("timeout must be finite and positive")
     args.timeout = min(args.timeout or args.budget_seconds, args.budget_seconds)
@@ -305,7 +304,7 @@ def main(argv=None):
             raise BenchmarkError(f"{count} prompt + {args.tokens} output tokens exceed context {args.context}")
         workloads = [("screen", prefix, size) for prefix, size in screens(endpoint, args, content, count)]
         workloads.append(("measurement", content, count))
-        for phase, text, size in workloads:
+        for stage, (phase, text, size) in enumerate(workloads):
             repetitions = args.repeat if phase == "measurement" else 1
             for run in range(1, repetitions + 1):
                 body = payload(args, text, args.tokens)
@@ -326,24 +325,25 @@ def main(argv=None):
                           "phase": phase, "context": args.context, "quant_class": args.quant_class,
                           "prompt_sha256": hashlib.sha256(text.encode()).hexdigest(),
                           "budget_seconds": args.budget_seconds,
-                          "max_prefill_seconds": args.max_prefill_seconds,
+                          "min_prefill_tps": args.min_prefill_tps,
+                          "prefill_gate_checked": size >= args.prefill_sample_tokens,
                           "min_generation_tps": args.min_generation_tps,
                           "wall_seconds": wall, "artifacts": str(directory),
                           **measure(response, args.backend, size, args.tokens, args.generation_weight)}
                 result["projected_target_seconds"] = projected_seconds(result, count)
                 result["projected_full_prefill_seconds"] = (
                     result["prefill_seconds"] * (args.context - args.tokens) / size)
+                next_size = workloads[stage + 1][2] if phase == "screen" else (size if run < repetitions else None)
+                result["projected_next_request_seconds"] = projected_seconds(result, next_size) if next_size else None
                 reasons = []
-                if result["prefill_seconds"] > args.max_prefill_seconds:
-                    reasons.append("measured prefill exceeds the time limit")
+                if result["prefill_gate_checked"] and result["prefill_tokens_per_second"] < args.min_prefill_tps:
+                    reasons.append("measured prefill is below the minimum rate")
                 if result["generation_tokens_per_second"] < args.min_generation_tps:
                     reasons.append("measured generation is below the minimum rate")
-                if result["projected_full_prefill_seconds"] > args.max_prefill_seconds:
-                    reasons.append("full-context prefill projection exceeds the time limit")
-                if result["projected_target_seconds"] > args.budget_seconds:
-                    reasons.append("target request projection exceeds the wall-time budget")
+                if next_size and result["projected_next_request_seconds"] > args.budget_seconds:
+                    reasons.append("next request projection exceeds the wall-time budget")
                 result["status"] = "consult_user" if reasons else "ok"
-                if phase == "screen" or reasons:
+                if phase == "screen" or reasons or not result["prefill_gate_checked"]:
                     result.pop("score_seconds")
                 line = json.dumps(result)
                 with (directory / "results.jsonl").open("a") as output:

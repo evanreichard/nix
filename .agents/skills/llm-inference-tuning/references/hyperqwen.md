@@ -68,8 +68,9 @@ shared bench reads. The helper also requires `usage.prompt_tokens_details.cached
 if the runtime omits it, enable vLLM's prompt-token details before benchmarking. Each request
 uses a unique cache salt to keep the scored prefix cold even with `PREFIX_CACHE=1`. The score
 uses TTFT and reported decode throughput as labeled estimates, not exact prefill timings.
-The helper screens 2K/8K first and consults on projected prefill over 600 seconds or
-measured decode below 20 tok/s. A short-depth pass does not prove the full-depth gate.
+The helper screens 2K/8K first and consults below 500 prefill tok/s at 8K+, below 20 decode
+tok/s, or before an actual request projected over 600 seconds. Full-allocation projections
+are informational, not a veto on smaller probes. A short-depth pass does not prove full-depth speed.
 Depth is the number that moves: `CTX=fast` reads ~129 tok/s decode at
 15.6k tokens against ~90 at 33.8k on `CTX=long` and ~61 at 39k on `CTX=huge`, so always run
 the `deep` case before believing a short-prompt figure.
