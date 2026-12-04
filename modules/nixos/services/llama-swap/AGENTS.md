@@ -78,6 +78,39 @@ At 344,064 context with FP8 KV and no drafter, a 329,864-token cold text prompt 
 measured prefill was 1,239.8 tok/s and decode 22.8 tok/s. This is capacity validation, not a
 claim that arbitrary long-context tasks retain short-context quality.
 
+## Qwen4-35B-A3B (llama.cpp, Unsloth)
+
+The 3090 UD-Q4_K_XL profile uses both shards from Unsloth revision
+`742bc191ff171a5678cc369d5d82436612426e23`, checksum-verified under
+`/mnt/ssd/Models/Qwen4/UD-Q4_K_XL/`. The second shard is the 11.5 GB IQ4_NL Engram
+lookup table, not another expert shard. CPU placement with mmap and lazy loading preserves
+its contents and reads rows on demand; host page-cache warmth affects timings. This is
+unrelated to speculative `ngram-*` modes.
+
+On b12973 at 262,144 context, one slot, q8 K/V and six CPU threads, the 14,000 MiB GPU
+expert cache with all 40 expert layers CPU-backed and MTP depth 1 measured 80/131 tok/s
+on first/repeated 384-token short probes. At 235,805 prompt tokens it measured 54/55 tok/s
+for 384 output tokens, with 868 MiB VRAM free; cold-prefix prefill was 426 tok/s (553 s).
+A separate 260,010-token prompt retrieved a reference near 40K depth and generated 384
+tokens at 39/58 tok/s on first/repeated runs, with at least 866 MiB free in 3-second VRAM
+samples. Its cold prefill took 1,520 s (171 tok/s): this profile favors decode over cold
+prefill. These synthetic probes do not establish broad long-context quality or typical
+multi-turn cache hit rates. Tool-call round trip and all published effort modes passed.
+
+Fixed offload (`-ncmoe 9`, no MTP) measured 75 short / 33 deep tok/s; a 16,000 MiB cache
+without MTP measured 30–37 deep and MTP depth 2 with the 14,000 MiB cache measured
+46–48 deep. Making Engram resident changed short-probe speed by less than 1%, so lazy
+loading stays on. Keep the cache/MTP tradeoff: the head and its context consume memory
+that could otherwise cache experts.
+
+The native request-level effort control accepts `none` as an alias for `off`, plus `low`,
+`high`, and `xhigh`; all were API-probed. Preserve-thinking stays enabled in the server
+command. Publishing only the request effort control lets Pi use its OpenAI dialect and
+map off to none, avoiding conflicting template `enable_thinking`/effort arguments.
+
+Pin this host with `-dev CUDA0`. CUDA enumerates the 3090 first here, unlike nvidia-smi;
+`CUDA_VISIBLE_DEVICES=1` alone selects the 1080 Ti, not the 3090.
+
 ## Qwen3.8-27B Uncensored (llama.cpp, JonathanColetti)
 
 The llama.cpp profiles use JonathanColetti's IQ4_XS GGUF for the RTX 3090 and

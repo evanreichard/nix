@@ -1,17 +1,13 @@
 { pkgs }:
 let
-  # Tracks upstream stable vX.Y.Z tags (since v0.1.0); bN tags are nightlies.
-  # For HEAD builds use YYYYMMDD (e.g. "20260519").
-  # Inkling's mainline GGUF requires b12611 or newer, after v1.0.0.
   version = "b${buildNumber}";
-  # Nightly b-tag used for this build.
-  buildNumber = "12651";
+  buildNumber = "12973";
 
   src = pkgs.fetchFromGitHub {
     owner = "ggml-org";
     repo = "llama.cpp";
-    rev = "f5e6915c28f10330885fcb9243a93ae98d3115ab";
-    hash = "sha256-7ElNzu/tl+847Q/jrAVDrR/WFbP0uGtBtFyzV033oZw=";
+    rev = "59b716523f1ba73be12a9f0f51eb4c072b7fa523";
+    hash = "sha256-WHVkHlen1I2z/deHtCYQjuSizuT8tlBtOriuwWh2g5w=";
     leaveDotGit = true;
     postFetch = ''
       git -C "$out" rev-parse --short HEAD > $out/COMMIT
@@ -29,7 +25,7 @@ in
   (oldAttrs: {
     inherit version src;
     npmRoot = "ui/apps/chat";
-    npmDepsHash = "sha256-3kJJJGgPvtoRozjjvXJ97ljxzt0tshwi88UUd1D3VsI=";
+    npmDepsHash = "sha256-ogXf1Ay3TnCLbkMcXVHdZhxL3PzJdlMT+RyXpcy/Qrw=";
     buildInputs = (oldAttrs.buildInputs or [ ]) ++ [
       pkgs.spirv-headers
       pkgs.cudaPackages.cuda_nvml_dev

@@ -6,7 +6,7 @@ Override of `pkgs.llama-cpp` with CUDA + Vulkan + BLAS, custom CMake flags, and 
 
 Upstream nixpkgs passes `version` into `-DLLAMA_BUILD_NUMBER`, and `build-info.cpp` emits that as a C integer — so the semver `"0.4.0"` would break the build. The override decouples them:
 
-- `version` — human-facing: the upstream `vX.Y.Z` tag. (`bN` tags are nightlies; HEAD builds use `YYYYMMDD`, per the comment in `default.nix`.)
+- `version` — human-facing: `b${buildNumber}` for b-tag builds; a stable `vX.Y.Z` tag can instead use its semver.
 - `buildNumber` — the b-tag shipped with that release; this is what reaches `LLAMA_BUILD_NUMBER`.
 - The `cmakeFlags` override filters upstream's `-DLLAMA_BUILD_NUMBER` and re-adds it as `:STRING`. Keep the filter; deleting it puts the semver string back into `build-info.cpp` and the build dies on an undeclared identifier.
 

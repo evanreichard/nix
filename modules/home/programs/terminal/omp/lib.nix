@@ -176,6 +176,14 @@ in
             thinkingFormat = "openai";
             supportsReasoningEffort = routable && levelControl.location == "request";
           }
+          // optionalAttrs (
+            routable
+            && levelControl.location == "request"
+            && builtins.elem "none" (levelControl.values or [ ])
+            && (reasoning.mode or "hybrid") == "hybrid"
+          ) {
+            reasoningDisableMode = "none-effort";
+          }
           // optionalAttrs (staticBody true != { }) { extraBody = staticBody true; };
 
       codingModels = filterAttrs (_name: model: hasTag "coding" model) (llamaSwapConfig.models or { });

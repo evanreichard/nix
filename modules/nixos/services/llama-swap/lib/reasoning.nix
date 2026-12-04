@@ -53,6 +53,24 @@ in
     };
   };
 
+  qwen4LlamaCpp = {
+    mode = "hybrid";
+    defaults = {
+      enabled = true;
+      level = "high";
+      preserve = true;
+    };
+    # Request-Level Effort - llama-server accepts none as an off alias and reconciles enable_thinking itself.
+    controls.level = requestControl "reasoning_effort" // {
+      values = [
+        "none"
+        "low"
+        "high"
+        "xhigh"
+      ];
+    };
+  };
+
   qwen38LlamaCpp = {
     mode = "hybrid";
     defaults = {
