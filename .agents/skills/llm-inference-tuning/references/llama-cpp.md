@@ -226,6 +226,7 @@ These are three different mechanisms:
 | `--spec-type ngram-simple` | History-match drafter; other variants have different controls |
 | `--spec-type draft-mtp,ngram-simple` | Enable both, with fixed implementation priority below |
 | `--spec-draft-n-max N`, `--spec-draft-n-min N` | Draft-model length controls |
+| `--spec-draft-n-ubatch N` | Independent draft physical batch limit; reduce draft workspace while retaining a larger target `-ub` |
 | `--spec-ngram-simple-size-m N` | Simple n-gram draft length |
 | `--spec-ngram-simple-size-n N`, `--spec-ngram-simple-min-hits N` | Simple lookup length/confidence gate |
 | `--spec-ngram-mod-n-min N`, `--spec-ngram-mod-n-max N`, `--spec-ngram-mod-n-match N` | `ngram-mod` controls; not the `size-m` syntax |
@@ -242,6 +243,8 @@ implementations still have state/process overhead.
 
 Sweep none / MTP / a suitable n-gram / combined where supported, using the same workload.
 Tune each drafter's own launch length flags and verify effective lengths/acceptance in logs.
+When increasing target `-ub`, cap `--spec-draft-n-ubatch` separately if the draft context's
+prefill buffers no longer fit; it otherwise inherits the target microbatch size.
 In b12973, request-level speculative parameter registration is disabled (`#if 0` in
 `tools/server/server-schema.cpp`); do not rely on `speculative.n_max` to tune either drafter.
 The shared draft loop can still truncate to available context/output space. The parser
