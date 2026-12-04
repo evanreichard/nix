@@ -35,7 +35,7 @@ again.
 ```bash
 D=$(nix eval --raw /etc/nixos#nixosConfigurations.lin-va-desktop.pkgs.docker)/bin/docker
 $D run --rm -d --name qwen38-probe --device=nvidia.com/gpu=1 --ipc=host \
-  -e PREPARE=0 -e SPEC=dflash2 -e PREFIX_CACHE=1 -e REQ_METRICS=1 -e CTX=fast \
+  -e PREPARE=0 -e SPEC=dflash2 -e PREFIX_CACHE=1 -e REQ_METRICS=1 -e CTX=fast -e VISION=1 \
   -v /mnt/ssd/vLLM/Models:/app/models -v /mnt/ssd/vLLM/Cache/hyperqwen:/cache \
   -p 8081:18020 ghcr.io/syv-ai/hyperqwen:sha-6a15595 single
 $D logs -f qwen38-probe        # 188-289 s on the first boot after a bump, 81 s warm
@@ -57,13 +57,20 @@ knobs — read `[effective-config]`, not the engine's args line, for `MODEL`/`MA
 ## Benchmark it
 
 ```bash
-scripts/bench.sh --host evanreichard@10.0.20.100 --port 8081 --model qwen3.8-27b \
+scripts/bench.sh --backend vllm --host evanreichard@10.0.20.100 --port 8081 \
+  --model qwen3.8-27b --quant-class Q4 --context 65536 --depth 60000 --tokens 384 \
   --extra-json '{"chat_template_kwargs":{"enable_thinking":false}}'
 ```
 
 The container serves `qwen3.8-27b`; through llama-swap the alias is
-`qwen3.8-27b-vllm-<ctx>-cuda0`. `REQ_METRICS=1` is what supplies the `metrics` object the
-shared bench reads. Depth is the number that moves: `CTX=fast` reads ~129 tok/s decode at
+`qwen3.8-27b-vllm-<ctx>-cuda0`. `REQ_METRICS=1` supplies the `metrics` object the
+shared bench reads. The helper also requires `usage.prompt_tokens_details.cached_tokens`;
+if the runtime omits it, enable vLLM's prompt-token details before benchmarking. Each request
+uses a unique cache salt to keep the scored prefix cold even with `PREFIX_CACHE=1`. The score
+uses TTFT and reported decode throughput as labeled estimates, not exact prefill timings.
+The helper screens 2K/8K first and consults on projected prefill over 600 seconds or
+measured decode below 20 tok/s. A short-depth pass does not prove the full-depth gate.
+Depth is the number that moves: `CTX=fast` reads ~129 tok/s decode at
 15.6k tokens against ~90 at 33.8k on `CTX=long` and ~61 at 39k on `CTX=huge`, so always run
 the `deep` case before believing a short-prompt figure.
 
@@ -76,7 +83,7 @@ the `deep` case before believing a short-prompt figure.
 | Pool or `max_model_len` differ from the table | `KV_MEM` / `MAX_LEN` in the launcher, or the deployed tag is not the one AGENTS documents                                     |
 | A stream is cut mid-prefill through a proxy   | The launcher's `SSE_KEEP_ALIVE` (default 30 s); the flag only exists in trees carrying `patches/sse-keep-alive.patch`         |
 | A llama-swap switch times out                 | `healthCheckTimeout` must exceed the profile's cold boot; a version bump re-pays it                                           |
-| `VERIFY` fails in seconds                     | Model directory missing or stale — rerun `setup-qwen38-vllm.sh` (idempotent, CPU-only)                                        |
+| `VERIFY` fails in seconds                     | Model directory missing or stale — rerun `setup-qwen38-vllm.sh` (idempotent; final verification exposes CUDA)                                        |
 
 ## Bumping the image tag
 

@@ -2,7 +2,7 @@
 # Start/stop a llama-server for benchmarking, on a remote host or locally.
 #
 # Usage:
-#   serve.sh start --model PATH [--host H] [--port 8082] [--visible-devices 1]
+#   serve.sh start --model PATH [--host H] [--port 8082] [--visible-devices CUDA-UUID]
 #                  [--timeout 300] [-- <llama-server flags>]
 #   serve.sh stop  [--host H] [--port 8082]
 #   serve.sh status [--host H] [--port 8082]
@@ -56,17 +56,18 @@ case "$CMD" in
     [ -n "$MODEL" ] || die "--model is required"
     stop_server >/dev/null 2>&1 || true
 
-    # `env` is required: nohup would treat a bare VAR=value as the command name.
-    prefix=""
-    [ -n "$VISIBLE" ] && prefix="env CUDA_VISIBLE_DEVICES=${VISIBLE} "
-    cmdline="${prefix}${LLAMA_SERVER_BIN} --host 127.0.0.1 --port ${INFER_PORT} -m ${MODEL} ${FLAGS[*]} --perf"
+    command=()
+    [ -n "$VISIBLE" ] && command+=(env "CUDA_VISIBLE_DEVICES=$VISIBLE")
+    command+=("$LLAMA_SERVER_BIN" --host 127.0.0.1 --port "$INFER_PORT" -m "$MODEL" "${FLAGS[@]}" --perf)
+    cmdline=$(quote_args "${command[@]}")
 
     echo "# target=$(target_label)"
     echo "# ${cmdline}"
-    rexec "nohup ${cmdline} > ${LOG} 2>&1 & echo started"
+    rexec "nohup ${cmdline} > ${LOG} 2>&1 < /dev/null & echo started"
 
     # One round trip per poll: report ready / dead / still-loading in a single word.
-    for _ in $(seq 1 "$TIMEOUT"); do
+    deadline=$((SECONDS + TIMEOUT))
+    while [ "$SECONDS" -lt "$deadline" ]; do
       state=$(rexec "if grep -q 'listening on http' ${LOG} 2>/dev/null; then echo ready; elif pgrep -f '${PROC_PAT}' >/dev/null 2>&1; then echo loading; else echo dead; fi")
       case "$state" in
         ready)
@@ -83,7 +84,7 @@ case "$CMD" in
       esac
       sleep 2
     done
-    die "timed out after ${TIMEOUT} polls; inspect ${LOG} on $(target_label)"
+    die "timed out after ${TIMEOUT} seconds; inspect ${LOG} on $(target_label)"
     ;;
 
   *) die "unknown command: $CMD" ;;

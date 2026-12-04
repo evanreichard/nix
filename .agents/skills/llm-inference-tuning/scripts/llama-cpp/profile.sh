@@ -49,11 +49,12 @@ Classification
   GPU low, CPU busy:
     RAM traffic near ceiling       -> RAM bandwidth: smaller quant, fewer CPU layers.
     RAM traffic below ceiling      -> CPU compute: cheaper quant, fewer CPU layers.
-  iowait >5%                       -> disk streaming: `-lm none` or `--mlock`.
+  iowait / major page faults        -> inspect RAM residency/storage; compare loading modes.
   Multiple GPUs underused          -> device hops: fewer devices or adjust `-ts`.
   Nothing saturated                -> batch or synchronization overhead.
 
 CPU-resident weight traffic
+  For CPU-executed experts (not GPU-cached/operation-offloaded experts):
   bytes/token ~= active_params * (cpu_layers / total_layers) * bytes_per_weight
   achieved    = bytes/token * decode_tok_s
 EOF

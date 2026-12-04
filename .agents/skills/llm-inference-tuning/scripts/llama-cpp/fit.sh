@@ -1,12 +1,7 @@
 #!/usr/bin/env bash
-# Sweep placement candidates with llama-fit-params and report which ones fit VRAM.
-#
-# Usage:
-#   fit.sh --model PATH --ctx N [--host H] [--dev CUDA0,CUDA1] [--ncmoe 20,22,24]
-#          [--vram 11264] [--headroom 600] [-- <extra llama-fit-params args>]
-#
-# Prints estimated per-device totals (model + context + compute) and a verdict.
-# The estimator runs in seconds and loads no weights, so sweep freely.
+# Estimate placement without loading weights. Budgets use llama.cpp device names, not PCI indices.
+# fit.sh --model PATH --ctx N --vram CUDA0=24124,CUDA1=11163 [--host H]
+#        [--dev CUDA0,CUDA1] [--ncmoe 20,22,24] [--headroom 600] [-- <fit args>]
 
 source "$(dirname "${BASH_SOURCE[0]}")/../common.sh"
 
@@ -27,45 +22,50 @@ while [ $# -gt 0 ]; do
 done
 
 [ -n "$MODEL" ] || die "--model is required"
-[ -n "$CTX" ] || die "--ctx is required"
-
-# Discover the smallest target GPU when no budget was supplied.
-if [ -z "$VRAM" ]; then
-  VRAM=$(rexec "nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits" | sort -n | head -1)
-  echo "# VRAM budget not given; using smallest GPU: ${VRAM} MiB"
+[[ "$CTX" =~ ^[1-9][0-9]*$ ]] || die "--ctx must be positive"
+[[ "$HEADROOM" =~ ^[0-9]+$ ]] || die "--headroom must be nonnegative"
+[ -n "$VRAM" ] || die "--vram is required; use budgets from llama-server --list-devices"
+declare -A budgets
+scalar=""
+if [[ "$VRAM" =~ ^[1-9][0-9]*$ ]]; then
+  scalar="$VRAM"
+else
+  IFS=',' read -ra entries <<< "$VRAM"
+  for entry in "${entries[@]}"; do
+    [[ "$entry" =~ ^([[:alnum:]_]+)=([1-9][0-9]*)$ ]] || die "invalid device budget: $entry"
+    budgets["${BASH_REMATCH[1]}"]="${BASH_REMATCH[2]}"
+  done
 fi
 
-echo "# target=$(target_label) model=$(basename "$MODEL") ctx=${CTX} budget=${VRAM} MiB headroom=${HEADROOM} MiB"
+echo "# target=$(target_label) model=$(basename "$MODEL") ctx=$CTX budgets=$VRAM MiB headroom=$HEADROOM MiB"
 printf '%-8s %-8s %10s %10s %10s %10s  %s\n' ncmoe device model ctx compute total verdict
-
-sweep="${NCMOE:-none}"
-IFS=',' read -ra CANDIDATES <<< "$sweep"
-
-for n in "${CANDIDATES[@]}"; do
-  args="-m $MODEL -c $CTX -ngl all -fit off -fitp on"
-  [ -n "$DEV" ] && args="$args -dev $DEV"
-  [ "$n" != "none" ] && args="$args -ncmoe $n"
-  [ ${#EXTRA[@]} -gt 0 ] && args="$args ${EXTRA[*]}"
-
-  rexec "$LLAMA_FIT_BIN $args 2>/dev/null" | grep -E '^(CUDA|ROCm|Vulkan|SYCL|Metal|Host)' | while read -r dev a b c; do
-    total=$(( a + b + c ))
+IFS=',' read -ra candidates <<< "${NCMOE:-none}"
+for n in "${candidates[@]}"; do
+  args=(-m "$MODEL" -c "$CTX" -ngl all -fit off -fitp on)
+  [ -z "$DEV" ] || args+=(-dev "$DEV")
+  if [ "$n" != none ]; then
+    [[ "$n" =~ ^[0-9]+$ ]] || die "invalid ncmoe: $n"
+    args+=(-ncmoe "$n")
+  fi
+  output=$(rexec "$(quote_args "$LLAMA_FIT_BIN" "${args[@]}" "${EXTRA[@]}")")
+  rows=$(printf '%s\n' "$output" | grep -E '^(CUDA|ROCm|Vulkan|SYCL|Metal|Host)[^ ]* [0-9]+ [0-9]+ [0-9]+ *$') || die "no memory estimates returned"
+  while read -r dev a b c; do
+    total=$((a + b + c))
     verdict=""
-    if [ "$dev" != "Host" ]; then
-      if [ "$total" -gt "$VRAM" ]; then
-        verdict="OVER by $(( total - VRAM )) MiB"
-      elif [ "$total" -gt $(( VRAM - HEADROOM )) ]; then
-        verdict="TIGHT ($(( VRAM - total )) MiB free)"
+    if [ "$dev" != Host ]; then
+      budget="${budgets[$dev]:-$scalar}"
+      [ -n "$budget" ] || die "missing --vram budget for $dev"
+      if [ "$total" -gt "$budget" ]; then
+        verdict="OVER by $((total - budget)) MiB"
+      elif [ "$total" -gt $((budget - HEADROOM)) ]; then
+        verdict="TIGHT ($((budget - total)) MiB free)"
       else
-        verdict="fits ($(( VRAM - total )) MiB free)"
+        verdict="fits ($((budget - total)) MiB free)"
       fi
     fi
     printf '%-8s %-8s %10s %10s %10s %10s  %s\n' "$n" "$dev" "$a" "$b" "$c" "$total" "$verdict"
-  done
+  done <<< "$rows"
 done
 
-cat <<'EOF'
-
-# Estimates run low. Observed gaps: ~60-130 MiB (dense/k-quant) up to ~800 MiB
-# (MoE with a speculative draft context). Always confirm with nvidia-smi after
-# the server loads, and keep >=500 MiB free so cuBLAS can allocate its workspace.
-EOF
+printf '\n# Estimates may omit draft contexts and runtime workspace, potentially GiB at long context.\n'
+printf '# Confirm real allocation and peak workspace; retain >=500 MiB free per used GPU.\n'

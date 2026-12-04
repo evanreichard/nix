@@ -1,59 +1,111 @@
 ---
 name: llm-inference-tuning
-description: Measure and tune local LLM inference on the inference host — llama.cpp (llama-server) and vLLM. Covers GPU placement, CPU/RAM offload, KV and context sizing, speculative decoding, quant choice, and the benchmark/diagnosis workflow. Use when asked to make a local model faster, fit it into VRAM, pick -ncmoe/-ts/-ot or a vLLM KV/context tier, diagnose low tok/s, or benchmark a deployment.
+description: Measure and tune local llama.cpp or vLLM inference: GPU/CPU placement, expert caching, KV/context, quantization and speculative decoding, with cold-prefix latency comparisons.
 ---
 
 # LLM Inference Tuning
 
-Measure the active bottleneck, then change only flags that can affect it. Which flags those
-are, and how to read the result, depends on the backend — that lives in the references below.
+Choose the workload and objective before tuning. Measure the bottleneck, change one variable,
+and compare complete candidate configurations—not an untuned single-GPU baseline against a
+separately tuned dual-GPU profile.
 
 ## Target Host
 
-Everything runs on `10.0.20.100` (`lin-va-desktop`), over ssh as your user:
-`ssh -o BatchMode=yes 10.0.20.100 '<cmd>'`, and every script takes `--host`. Omit it to run
-locally.
+Run inference on `10.0.20.100` (`lin-va-desktop`) over `ssh -o BatchMode=yes`; scripts take
+`--host`. One process owns each GPU, and idle llama-swap retains its last model. Check
+`nvidia-smi` before launching a probe; stop only the isolated probe afterward.
 
-- `nvidia-smi`/CDI indices are GPU 0 = GTX 1080 Ti and GPU 1 = RTX 3090. With both
-  exposed, llama.cpp reports the reverse CUDA order (`CUDA0` = RTX 3090, `CUDA1` = GTX
-  1080 Ti); confirm with `llama-server --list-devices` before setting `-dev` or `-ts`.
-- One process owns a GPU at a time, and llama-swap keeps its last model resident — check
-  `nvidia-smi` on the host before starting anything.
-- **Anything root needs the user**: `nixos-rebuild`, `systemctl stop llama-swap`, reading
-  `/run/secrets/rendered/*`. Ask them to run it rather than reaching for `sudo`.
+- nvidia-smi/CDI: GPU 0 = GTX 1080 Ti, GPU 1 = RTX 3090. llama.cpp CUDA order is reversed:
+  `CUDA0` = 3090, `CUDA1` = 1080 Ti. Verify with `llama-server --list-devices`.
+  `CUDA_VISIBLE_DEVICES` uses CUDA enumeration, not necessarily PCI/nvidia-smi order.
+- Root actions need the user: rebuilds, stopping llama-swap, and reading rendered secrets.
+- GGUFs: `/mnt/ssd/Models/`. vLLM checkpoints: `/mnt/ssd/vLLM/Models/`.
+- Definitions: `modules/nixos/services/llama-swap/models/`. Read that module's `AGENTS.md`
+  before changing profiles; it owns measured model geometry and deployment constraints.
 
-## Where things live
+## Comparison Contract
 
-|           | Models                               | Definitions                                                                       |
-| --------- | ------------------------------------ | --------------------------------------------------------------------------------- |
-| llama.cpp | `/mnt/ssd/Models/**/*.gguf`          | `modules/nixos/services/llama-swap/models/*.nix`, flags in each model's own `cmd` |
-| vLLM      | `/mnt/ssd/vLLM/Models/Qwen3.8-27B-*` | same directory, `backend = "vllm-hyperqwen"`, env vars only                        |
+1. Require **Q4-class weights or better**, verified from the actual GGUF/checkpoint recipe.
+   IQ4 and dynamic Q4 count as Q4-class, not a promise that every tensor is ≥4 bits. Fix
+   quant, allocated context, actual input/output tokens, sampling/thinking mode,
+   concurrency, and workload text. A 64K probe may screen a 512K allocation; it does not
+   validate full-depth speed or quality. Use representative files for performance claims;
+   repeated synthetic text can overstate speculative ngram gains.
+2. Screen at **2K → 8K → comparison depth** (usually 32K/64K), keeping the intended context
+   allocation fixed. Expand promising candidates rather than filling every candidate to
+   maximum context. The helper automatically screens prefixes of the chosen workload.
+3. Feasibility gates are **≤600 seconds cold prefill at full intended context** and
+   **≥20 generation tok/s at that depth**. Small-depth success is only screening evidence.
+   Project full-prefill cost before expanding; linear projections are estimates, not proof.
+   If measured/projected performance misses a gate, **stop and consult the user**: relax a
+   constraint, reduce context, try a specific alternative, or stop. No automatic long retry.
+   On timeout, verify cancellation and stop the isolated probe if it remains active;
+   disconnecting the client alone does not prove the GPU request ended.
+4. Score feasible **cold prefixes only**: `prefill_seconds + 2 * generation_seconds`, lower wins.
+   Keep raw timings/rates. `--generation-weight` changes the explicit objective, not units.
+   Cold means no reused prompt KV; model loading and OS page-cache flushing are excluded.
+5. Use one identical, unrelated tiny warmup per fresh candidate server. Keep expert-cache
+   and host-page-cache history consistent. Default to one measured request; any repeats
+   also process the whole prefix. Cached-prefix results are outside this ranking.
+6. Generate at least 384 tokens. A short/EOS-truncated response, API failure, missing timing,
+   cache hit, changed tokenizer count, or mismatched context gets no score.
+7. Tune both arms for the same score before attributing improvement to hardware. Sweep
+   prefill batch/workspace and expert residency alongside decode optimizations. MTP can
+   cost prefill time and VRAM even when it speeds generation.
+8. Test supported speculation modes independently: none, MTP, speculative ngram, and a
+   combined MTP/ngram mode. Confirm selection/fallback semantics and flags in the pinned
+   runtime; combining modes is not automatically additive. Engram/PLE is a model lookup
+   table, not speculative ngram decoding.
+9. Confirm loaded VRAM, including compute workspace, with `nvidia-smi`; keep at least 500 MiB
+   free per GPU. Fit estimates are screening tools and may omit draft-context costs.
+   Exercise the finalist at intended depth before declaring capacity validated.
 
-llama-swap fronts both, and its module guide — `modules/nixos/services/llama-swap/AGENTS.md`
-— holds the invariants of every deployed model, including the vLLM profiles' geometry tables.
-Read it before changing a model file.
+## Tools
+
+Run from the repository root; relative paths below are under this skill directory.
+
+- `scripts/bench.sh`: cold-prefix benchmark. Requires `--context N` and a caller-verified
+  `--quant-class` (Q4 or better); this declaration does not inspect the weights. Defaults to a roughly
+  64K-token `deep` prompt, 384 output tokens, one run and generation weight 2. It tokenizes
+  the rendered chat before inference and verifies final usage. `--prompt-file PATH` uses
+  a local UTF-8 workload unchanged instead; its measured size replaces `--depth`.
+- `--max-prefill-seconds` defaults to 600; `--min-generation-tps` defaults to 20. The request
+  timeout allows that prefill plus output tokens / minimum rate (~619 s for 384 tokens).
+  `--budget-seconds` can set a stricter total ceiling. Exit **2** means consult the user;
+  screen/failed-gate records have diagnostics but no ranking score. Increase limits only
+  with approval; full-context finalists also need approval if projected over budget.
+- `--backend llama-cpp` requires a fresh standalone single-slot server. It verifies actual
+  allocation via the loaded `/models/sse` event plus usable slot capacity from `/props`,
+  uses exact backend timings, and disables prompt caching per request. Slot capacity alone
+  is not allocation proof. `--backend vllm` uses unique cache salts and requires cached-token
+  usage details plus per-request metrics. Its TTFT/throughput score is explicitly an
+  **estimate**, not exact prefill timing; compare like measurement bases.
+- JSONL results go to stdout; raw requests, responses, server metadata and results go to a
+  unique `_scratch/inference-bench/` directory (`--output-dir` overrides it). Each workload
+  is scored separately. Retain the server launch command beside the artifacts.
+- Python 3 standard library runs locally; the shell entrypoint uses `nix run nixpkgs#python3`
+  when needed. Remote hosts need SSH access and curl, not Python.
+- `scripts/llama-cpp/serve.sh`, `fit.sh`, `profile.sh`: isolated server lifecycle, placement
+  estimates, and resource diagnosis. `fit.sh` needs explicit per-device VRAM budgets.
+
+```bash
+bash .agents/skills/llm-inference-tuning/scripts/bench.sh \
+  --host 10.0.20.100 --quant-class Q4 --context 524288 --depth 64000 --tokens 384 \
+  --extra-json '{"reasoning_effort":"off"}' --label candidate
+```
+
+Choose thinking controls from the model's verified metadata; the example is for a backend
+accepting request-level `reasoning_effort`. Model quality and tool/image correctness need
+separate checks; throughput and a synthetic needle do not establish them.
 
 ## References
 
-| Doc                       | Contents                                                                                                                                 |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `references/llama-cpp.md` | The whole llama.cpp workflow: deployment shapes, flag reference, bottleneck guide                                                        |
-| `references/vllm.md`      | vLLM generically: the levers, what the boot log resolves, endpoints, measurement, diagnosis                                              |
-| `references/hyperqwen.md` | This repo's vLLM image under llama-swap: what is ours to change, how to boot and verify a profile, the bump procedure. Assumes `vllm.md` |
+| Doc | Contents |
+| --- | --- |
+| `references/llama-cpp.md` | Placement shapes, expert cache, KV/workspace, speculative decoding and diagnosis |
+| `references/vllm.md` | Generic vLLM levers, resolved geometry, metrics and diagnosis |
+| `references/hyperqwen.md` | This repo's container launcher, profile validation and image-bump procedure |
 
-## Scripts
-
-- `scripts/bench.sh` — the four workload cases (`short`, `copy`, `prefill`, `deep`) against
-  either backend's OpenAI-compatible endpoint; `--model` names what the server answers to and
-  `--extra-json` merges fields into every request body
-
-## Rules that hold everywhere
-
-- Change one variable per comparison, and compare like-for-like: same prompts, same context,
-  same sampling, same harness (server against server, not against a microbenchmark).
-- Warm up once, generate at least 384 tokens, and measure decode at the depth users reach —
-  depth moves decode far more than prompt length does.
-- Never trust an estimator over `nvidia-smi` after the model is loaded, and keep ≥500 MiB free
-  for the compute workspace.
-- A performance claim carries the measurement that produced it; unmeasured advice is marked as
-  such. Unverified guesses belong in the conversation, not in these docs.
+A performance claim carries its hardware, runtime, workload, context allocation/depth and
+measurement. Keep model-specific measured constants in the module `AGENTS.md`, reusable
+workflow here, and untested hypotheses in the conversation.

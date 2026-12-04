@@ -6,8 +6,8 @@ header, so a range request is enough:
 
     curl -sL -r 0-12582911 <url> -o /tmp/hdr.gguf && gguf-types.py /tmp/hdr.gguf
 
-For a split model, point it at the shard holding the tensors (usually 00002-of-*), not the
-metadata-only first shard.
+Inspect every relevant shard: weight, draft-head, and Engram layouts vary by repository;
+the first shard is not necessarily metadata-only.
 """
 import struct, sys, collections
 
@@ -16,7 +16,7 @@ TYPES = {
     10: "Q2_K", 11: "Q3_K", 12: "Q4_K", 13: "Q5_K", 14: "Q6_K", 15: "Q8_K",
     16: "IQ2_XXS", 17: "IQ2_XS", 18: "IQ3_XXS", 19: "IQ1_S", 20: "IQ4_NL", 21: "IQ3_S",
     22: "IQ2_S", 23: "IQ4_XS", 24: "I8", 25: "I16", 26: "I32", 27: "I64", 28: "F64",
-    29: "IQ1_M", 30: "BF16", 39: "TQ1_0", 40: "TQ2_0",
+    29: "IQ1_M", 30: "BF16", 34: "TQ1_0", 35: "TQ2_0", 39: "MXFP4", 40: "NVFP4", 41: "Q1_0",
 }
 
 f = open(sys.argv[1], "rb")
