@@ -19,6 +19,9 @@ Run inference on `10.0.20.100` (`lin-va-desktop`) over `ssh -o BatchMode=yes`; s
   `CUDA0` = 3090, `CUDA1` = 1080 Ti. Verify with `llama-server --list-devices`.
   `CUDA_VISIBLE_DEVICES` uses CUDA enumeration, not necessarily PCI/nvidia-smi order.
 - Root actions need the user: rebuilds, stopping llama-swap, and reading rendered secrets.
+- ASUS ROG STRIX B450-F GAMING: the upper two full-length slots run PCIe 3.0 ×8/×4 with both GPUs installed,
+  not ×8/×8. Root-port caps measured 2026-12-04: RTX 3090 on ×4, GTX 1080 Ti on ×8. Swapping slots can
+  prioritize the 3090; a riser changes placement, not lane count. Idle link-generation readings downclock.
 - GGUFs: `/mnt/ssd/Models/`. vLLM checkpoints: `/mnt/ssd/vLLM/Models/`.
 - Definitions: `modules/nixos/services/llama-swap/models/`. Read that module's `AGENTS.md`
   before changing profiles; it owns measured model geometry and deployment constraints.
