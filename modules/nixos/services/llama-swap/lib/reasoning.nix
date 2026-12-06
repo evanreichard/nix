@@ -38,21 +38,6 @@ in
     };
   };
 
-  qwen36LlamaCpp = {
-    mode = "hybrid";
-    defaults = {
-      enabled = true;
-      preserve = true;
-    };
-    controls = {
-      enabled = chatTemplateControl "enable_thinking";
-      preserve = chatTemplateControl "preserve_thinking";
-      budgetTokens = requestBudgetControl "reasoning_budget_tokens" // {
-        unlimited = -1;
-      };
-    };
-  };
-
   qwen4LlamaCpp = {
     mode = "hybrid";
     defaults = {
