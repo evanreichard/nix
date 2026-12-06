@@ -11,12 +11,15 @@ import urllib.request
 
 
 package = Path(sys.argv[1])
-for executable in ("maya-ik2", "maya-vision"):
-    result = subprocess.run(
-        [package / "bin" / executable], capture_output=True, text=True, timeout=10
-    )
-    assert result.returncode in (1, 2), result
-    assert f"usage: {executable}" in result.stderr, result.stderr
+expected = set(sys.argv[2:])
+for executable in ("maya-ik2", "maya", "maya-vision"):
+    path = package / "bin" / executable
+    assert path.exists() == (executable in expected), f"Wrong component selection: {executable}"
+    if executable in expected:
+        result = subprocess.run([path], capture_output=True, text=True, timeout=10)
+        assert result.returncode in (1, 2), result
+        usage = "maya generate" if executable == "maya" else "usage"
+        assert usage in (result.stdout + result.stderr).lower(), result
 
 with tempfile.TemporaryDirectory() as directory:
     with socket.socket() as listener:
@@ -27,7 +30,7 @@ with tempfile.TemporaryDirectory() as directory:
     with tempfile.TemporaryFile(mode="w+") as log:
         process = subprocess.Popen(
             [
-                package / "bin" / "maya-inkling-server",
+                package / "bin" / "maya-server",
                 "--engine", "mock",
                 "--config", str(config),
                 "--host", "127.0.0.1",

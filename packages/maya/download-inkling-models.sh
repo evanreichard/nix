@@ -16,7 +16,7 @@ fetch() {
   mv "$data/$file.partial" "$data/$file"
 }
 
-# Original Layout - The repository root switched to inkling2_loop; Maya requires the earlier inkling2 GGUF.
+# Pinned Layout - Keep the verified original weights rather than following the replaced upstream root file.
 gguf=https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/resolve/bfb41c017f4f78a680505b5d38b5789e886bd31c
 fetch Inkling-2-Mini-UD-Q4_K_XL.gguf e62d463c135ffe283df8d94b279a96ca145ac128b52ce854478613045bf4de15 "$gguf/Inkling-2-Mini-UD-Q4_K_XL.gguf"
 fetch mmproj-BF16.gguf 2c165c78790e78a3f45a2d1e9e931083e52ee69d45ff2a0dc9c281fdf1a666e7 "$gguf/mmproj-BF16.gguf"

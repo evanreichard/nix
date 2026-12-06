@@ -16,7 +16,7 @@ setup-qwen38-vllm.sh  one-time preparation of the HyperQwen model directory
 
 A model file returns an attrset from `{ pkgs, lib, backends, reasoning }` and adds two
 attributes that are ours rather than llama-swap's: `backend` (`llama-cpp`, `ik-llama-cpp`,
-`maya-inkling-mini`, `vllm-hyperqwen`, `stable-diffusion`, `comfyui`) and `placement`
+`maya`, `vllm-hyperqwen`, `stable-diffusion`, `comfyui`) and `placement`
 (`cuda0`, `cuda1`, `dual`). `config.nix` strips both before rendering. `backend` selects the
 llama.cpp preset list in `default.nix`; `placement` generates the matrix, so a new model file
 joins the concurrency matrix by existing rather than by being added to a table.
@@ -55,28 +55,38 @@ Two pi behaviors constrain what a profile must declare. pi forwards an unmapped 
 
 ## Inkling 2 Mini (Maya)
 
-Maya requires the original `inkling2` GGUF, not the identically named `inkling2_loop` file
-now at Unsloth's repository root. `packages/maya-inkling-mini/download-models.sh` pins and
-checksums the original layout, projector, and drafter. Keep these under
-`/mnt/ssd/Maya/Inkling-2-Mini`; generate the tokenizer with the packaged Thinking Machines
-template, not the GGUF's embedded template. The package README has the preparation commands.
+These profiles use the original `inkling2` GGUF, not the identically named `inkling2_loop` file
+now at Unsloth's repository root. `packages/maya/download-inkling-models.sh` pins and checksums
+the verified layout, projector, and drafter; upstream supports other layouts, but their quality
+and budgets are not interchangeable measurements. Keep these under `/mnt/ssd/Maya/Inkling-2-Mini`;
+generate the tokenizer with the packaged Thinking Machines template, not the embedded template.
 
 The native server needs writable configuration-adjacent state. `mayaCmd` copies declarative
 JSON into the service's private `StateDirectory` on launch; weights stay read-only under the
 service sandbox. `gpu = 1` is the PCI-order RTX 3090, not llama.cpp's CUDA0 index. CPU vision
 uses no VRAM; disabling it alone does not buy additional context. Both profiles set the local
 `IK2_REQUIRE_RESIDENT=1` guard because upstream silently falls back to host experts when VRAM
-is short. It rejects nonresident weights and managed KV; inactive-conversation parking remains
-enabled and restores KV to VRAM before inference.
+is short. The resident path keeps expert/dense compute weights and active KV in VRAM; input
+embedding lookup remains host-side. Profiles disable KV streaming and drafting; inactive
+conversations can still park KV in RAM and restore it before inference.
 
-GPU vision requires the CUDA-enabled encoder and upstream's F32-accumulation patch. That
-patch targets an older ggml; `vision-precision-compat.patch` adapts its anchors and padded
-value-head bounds to b12590 while preserving that version's indexed-KV dispatch.
+Vision needs its own llama.cpp tree: native GLM's ggml patches and the encoder's F32-accumulation
+patches are not interchangeable. CPU/GPU encoder outputs on the two color fixtures had cosine
+similarity above 0.9999 with the upstream v1.1.94 pin.
 
-At 344,064 context with FP8 KV and no drafter, a 329,864-token cold text prompt followed by
-384 generated tokens completed with 515 MiB free throughout. It retrieved an embedded marker;
-measured prefill was 1,239.8 tok/s and decode 22.8 tok/s. This is capacity validation, not a
-claim that arbitrary long-context tasks retain short-context quality.
+Validated v1.1.94 capacity with FP8 KV and 384 generated tokens, all cold prefixes:
+
+| Vision | Configured Context | Actual Prompt | Prefill | Decode | Minimum Sampled Free VRAM |
+|---|---:|---:|---:|---:|---:|
+| CPU | 344,064 | 330,112 | 274.6 s | 22.7 tok/s | 637 MiB |
+| GPU | 262,144 | 250,113 | 183.8 s | 53.8 tok/s | 648 MiB |
+
+Image input worked after both deep probes. The middle-marker checks passed through 64K but
+failed at 250K/330K; capacity and speed are validated, long-context quality parity is not.
+
+For text probes with `reasoning_effort = none` and no tools, Maya's chat `/tokenize` result
+excludes the answer prefix `<|message_model|><|content_text|>` appended by `Service.prepare`.
+Tokenize that prefix separately and add its count before comparing against actual prompt usage.
 
 ## Qwen4-35B-A3B (llama.cpp, Unsloth)
 

@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 from pathlib import Path
 import sys
 import unittest
@@ -17,6 +18,13 @@ from serve.server import ByteTokenizer, MockEngine, Service, Vision, serve
 
 
 class Capabilities(unittest.TestCase):
+    def test_vision_gpu_flag_distinguishes_false_from_device_zero(self):
+        for gpu, enabled in ((False, False), (True, True), (0, True)):
+            with self.subTest(gpu=gpu):
+                vision = Vision({"exe": "unused", "mmproj": "unused", "gpu": gpu}, start=False)
+                self.addCleanup(shutil.rmtree, vision.dir, ignore_errors=True)
+                self.assertEqual("--gpu" in vision.args, enabled)
+
     def check_metadata(self, template, vision, modalities):
         tokenizer = ByteTokenizer()
         service = Service(

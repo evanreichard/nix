@@ -1,0 +1,12 @@
+diff --git a/serve/server.py b/serve/server.py
+--- a/serve/server.py
++++ b/serve/server.py
+@@ -2281,7 +2281,7 @@
+     def __init__(self, cfg: dict, log=None, env: dict | None = None, start: bool = True):
+         # (no "model": no text model - Inkling 2's encoder reads its pictures from the mmproj alone)
+         args = [cfg["exe"], "--mmproj", cfg["mmproj"]] + (["--model", cfg["model"]] if cfg.get("model") else [])
+-        if cfg.get("gpu") is True or isinstance(cfg.get("gpu"), int):   # "gpu": <n> means GPU <n>: still --gpu
++        if cfg.get("gpu") is True or type(cfg.get("gpu")) is int:   # "gpu": <n> means GPU <n>: still --gpu
+             args.append("--gpu")
+         if cfg.get("threads"):
+             args += ["--threads", str(cfg["threads"])]

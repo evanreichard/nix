@@ -12,7 +12,7 @@ in
 rec {
   llama-cpp = pkgs.reichard.llama-cpp;
   ik-llama-cpp = pkgs.reichard.ik-llama-cpp;
-  maya-inkling-mini = pkgs.reichard.maya-inkling-mini;
+  maya = pkgs.reichard.maya;
   stable-diffusion-cpp = pkgs.reichard.stable-diffusion-cpp.override {
     cudaSupport = true;
   };
@@ -25,13 +25,16 @@ rec {
       serverConfig = (pkgs.formats.json { }).generate "${modelId}.json" config;
       launcher = pkgs.writeShellApplication {
         name = "${modelId}-launch";
-        runtimeInputs = [ pkgs.coreutils pkgs.jq ];
+        runtimeInputs = [
+          pkgs.coreutils
+          pkgs.jq
+        ];
         text = ''
           state="''${STATE_DIRECTORY:?STATE_DIRECTORY must be set}/${modelId}"
           install -d -m700 "$state"
           umask 077
           jq --arg log "$state/engine.log" '.log = $log' ${serverConfig} > "$state/config.json"
-          exec ${maya-inkling-mini}/bin/maya-inkling-server --config "$state/config.json" --host 127.0.0.1 "$@"
+          exec ${maya}/bin/maya-server --config "$state/config.json" --host 127.0.0.1 "$@"
         '';
       };
     in

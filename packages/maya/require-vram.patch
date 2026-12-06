@@ -1,14 +1,14 @@
 diff --git a/src/ik2/ik2_main.cu b/src/ik2/ik2_main.cu
 --- a/src/ik2/ik2_main.cu
 +++ b/src/ik2/ik2_main.cu
-@@ -5581,6 +5581,10 @@
+@@ -14060,6 +14060,10 @@
      }
      std::fflush(stdout);
      }
 +    if (getenv("IK2_REQUIRE_RESIDENT") && atoi(getenv("IK2_REQUIRE_RESIDENT")) &&
-+        (!g_fast || g_kv_managed || g_managed_experts)) {
++        (!g_fast || g_off || g_kv_streaming || g_kv_swing >= 0)) {
 +        die("IK2_REQUIRE_RESIDENT: all language-model weights and active KV must stay in VRAM; reduce --max-context or free VRAM");
 +    }
-     if (g_managed_experts) {
-         CU(cudaStreamSynchronize(g_s));
-         size_t remaining = 0, total = 0;
+     // the caches' counters, summed over the GPUs
+     auto ec_sum = [&](auto f) {
+         double v = 0;
