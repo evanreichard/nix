@@ -10,18 +10,19 @@
       --port ''${PORT} \
       -m /mnt/ssd/Models/Qwen4/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf \
       --mmproj /mnt/ssd/Models/Qwen4/mmproj-BF16.gguf \
-      --mmproj-device none \
+      --mmproj-device CUDA1 \
       -c ''${ctx} \
       -np 1 \
-      -ub 256 \
+      -b 3072 \
+      -ub 768 \
       -ngl all \
       -dev CUDA0,CUDA1 \
       -sm layer \
-      -ts 70,30 \
+      -ts 75,25 \
       -fit off \
       -fa on \
-      -ctk q8_0 \
-      -ctv q8_0 \
+      -ctk q4_0 \
+      -ctv q4_0 \
       -t 6 \
       --load-mode mmap \
       --lazy-mode on \

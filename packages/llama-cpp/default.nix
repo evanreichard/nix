@@ -1,13 +1,13 @@
 { pkgs }:
 let
   version = "b${buildNumber}";
-  buildNumber = "12973";
+  buildNumber = "13085";
 
   src = pkgs.fetchFromGitHub {
     owner = "ggml-org";
     repo = "llama.cpp";
-    rev = "59b716523f1ba73be12a9f0f51eb4c072b7fa523";
-    hash = "sha256-WHVkHlen1I2z/deHtCYQjuSizuT8tlBtOriuwWh2g5w=";
+    rev = "aa16847d7c49c1094d076dc8e1cdd2413b485a98";
+    hash = "sha256-f13Ki0iQj+RDD7bTNYcuyXIIU2daw7EC+wkwHzyUlIM=";
     leaveDotGit = true;
     postFetch = ''
       git -C "$out" rev-parse --short HEAD > $out/COMMIT

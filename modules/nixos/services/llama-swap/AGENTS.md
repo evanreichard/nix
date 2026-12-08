@@ -90,30 +90,45 @@ Tokenize that prefix separately and add its count before comparing against actua
 
 ## Qwen4-35B-A3B (llama.cpp, Unsloth)
 
-Both VL profiles share the checksum-verified UD-Q4_K_XL shards under
-`/mnt/ssd/Models/Qwen4/UD-Q4_K_XL/`, originally downloaded at Unsloth revision
-`742bc191ff171a5678cc369d5d82436612426e23` (upstream no longer resolves that revision).
+Both VL profiles share the original UD-Q4_K_XL shards under
+`/mnt/ssd/Models/Qwen4/UD-Q4_K_XL/`. Their bytes match the still-resolvable Unsloth revision
+`85a51187d937d87d799be9a10fa30732ee31432c` (the original download revision no longer resolves).
+Shard SHA-256s: `c70ce391c1a6bb464837e52c5c5648292cb48b7ab38fb01b2238ed0676b97cb8`
+and `419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4`.
 The second shard is the 11.5 GB IQ4_NL Engram lookup table, not another expert shard;
-CPU mmap/lazy placement reads its rows on demand without changing its contents. This is
-unrelated to speculative `ngram-*` modes.
+CPU mmap/lazy placement reads its rows on demand. This is unrelated to speculative ngrams.
 
-The CPU-only projector is `/mnt/ssd/Models/Qwen4/mmproj-BF16.gguf`, pinned separately to
-revision `85a51187d937d87d799be9a10fa30732ee31432c`, SHA-256
-`db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e` (902,822,144 bytes).
-`--mmproj-device none` keeps the encoder on CPU; it adds host memory/startup cost and
-image-encoding latency rather than occupying the text model's GPU weight budget. b12973
-successfully recognized red/blue 512×512 fixtures with this projector and the older body
-in both profiles; encoder logs confirmed the CPU backend.
+The projector is `/mnt/ssd/Models/Qwen4/mmproj-BF16.gguf`, pinned to the same revision,
+SHA-256 `db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e`
+(902,822,144 bytes; 860.98 MiB model plus encoding workspace). Single GPU uses CPU vision;
+dual uses the 1080 Ti for vision to free the 3090 for text. The dual layout keeps active body
+experts GPU-resident. Input embeddings and Engram stay host-side.
 
-On b12973, both 524,288-context allocations were screened at 2K/8K and compared using
-the same cold 63,974-token mixed source-code prompt with 384 output tokens, thinking off.
-Before adding vision, the 3090's 5,500 MiB expert cache with CPU share 0.5 and 4,096-token
-microbatches measured 742 prefill / 38.9 decode tok/s (weighted cold score 106 s). The
-70:30 dual layer split, all body experts GPU-resident and 256-token microbatches, measured
-1,550 / 55.3 tok/s (score 55 s). Ngram-simple did not materially improve that dual probe.
-These are 64K-depth measurements, not full-512K throughput or quality validation; both
-keep q8 K/V, one slot, and six CPU threads. Full-depth runs need the tuning skill's budget
-check. Earlier repetitive-archive and cached-repeat figures are different workloads.
+On b13085, all profiles allocate 524,288 context, use q4_0 K/V, one slot and six threads.
+Cold 63,974-token mixed-source-code probes used the same warmup, 2K/8K screens, 384 output
+tokens, thinking off, and zero reused prefix tokens. Score is prefill seconds + 2 × generation seconds.
+
+| Profile | Prefill tok/s | Decode tok/s | Score | Minimum Free VRAM Including Quality Checks |
+|---|---:|---:|---:|---:|
+| Single, CPU-backed experts + 9,000 MiB cache | 924 | 49.8 | 84.6 s | 608 MiB |
+| Dual, fast cold requests | 2,409 | 49.6 | 42.1 s | 758 MiB |
+
+External Q8 MTP depth 3 measured 1,019 prefill / 74.6 decode tok/s (score 73.1 s), losing to
+the non-MTP dual layout on cold latency; omit it for tool-heavy coding. Its separate full-context
+attention/indexer cache and workspace compete with prefill resources. Standalone MTP heads
+are not needed; retain the shared main shards unchanged, including their embedded head tensors.
+Matched dual MTP-off engine tests were essentially flat between b12973/b13085 (~1,556/1,560 prefill and
+42.8/43.0 decode tok/s); do not attribute placement/batch gains to the engine update alone.
+On single GPU, larger expert caching beat permanent expert-layer placement; tested MTP layouts
+did not beat the best MTP-off cold score. Logical/physical batch alignment mattered: at a 3,072
+microbatch limit, increasing logical batch from 3,072 to 4,096 reduced observed prefill from
+836 to 624 tok/s through smaller split batches.
+
+Both selected layouts passed neutral 64K retrieval, red/blue image checks through
+2048×2048, and a tool roundtrip. These are 64K-depth measurements, not full-512K throughput
+or quality validation. Full-depth requests need the tuning skill's budget check. vLLM's
+training-format claim is NVFP4 with an FP8 indexer, not llama.cpp q4_0; these flags quantize
+the indexer too. Smoke checks establish neither training-format equivalence nor broad quality parity.
 
 The native request-level effort control accepts `none` as an alias for `off`, plus `low`,
 `high`, and `xhigh`; all were API-probed. Preserve-thinking stays enabled in the server

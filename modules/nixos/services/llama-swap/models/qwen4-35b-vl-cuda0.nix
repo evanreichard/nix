@@ -18,12 +18,12 @@
       -ngl all \
       -dev CUDA0 \
       -ncmoe 40 \
-      --moe-cache-mib 5500 \
+      --moe-cache-mib 9000 \
       --moe-cache-cpu-share 0.5 \
       -fit off \
       -fa on \
-      -ctk q8_0 \
-      -ctv q8_0 \
+      -ctk q4_0 \
+      -ctv q4_0 \
       -t 6 \
       --load-mode mmap \
       --lazy-mode on \
