@@ -26,4 +26,6 @@ docker image inspect gitea.va.reichard.io/evan/strata:qwen4-v0.2.29-engine0.1.77
   --format '{{json .RepoDigests}}'
 ```
 
+Registry credentials belong to the client machine. If you logged in locally but the image lives on the inference host, forward its `/run/podman/podman.sock` over native SSH to a private local Unix socket, then use local `podman --remote --url unix:///path/to/socket push ...`. This uses the local saved login with the remote rootful image store; it does not require copying credential files to the host. Pulling the published digest through that same connection makes it available to llama-swap without requiring a service-account registry login.
+
 Pin the returned registry digest in the Qwen4 launcher. Keep `:sm86` unchanged: the existing Qwen3.8 profile depends on that older image and its environment-based launcher. The Qwen4 image uses a JSON configuration instead.

@@ -203,6 +203,28 @@ Pull `comfyuiImage` before the first swap-in, and pull it with the same
 podman-docker on the *rootless* socket, so the wrong one silently stores a second ~11.8 GiB
 copy that llama-swap cannot use.
 
+## Qwen4 Strata
+
+The Qwen4 image uses a JSON launcher, unlike the legacy Qwen3.8 image's environment
+launcher; retain `:sm86` for the latter. Runtime build provenance is in `strata-qwen4/`.
+The prepared data under `/mnt/ssd/Strata/Qwen4-v0.2.29/prepared` was generated with
+`qwen4_split_gguf.py`, `iq_pack.py --compat-bf16`, and a 40-layer/256-expert profile
+(the helper defaults to 48 layers). Splitting/packing preserves expert bytes but rounds
+some dense tensors to BF16; it is not a byte-identical representation of the original GGUF.
+The Engram table and projector still come from the original `/mnt/ssd/Models/Qwen4` files.
+
+The native application writes configuration-adjacent state. Its container uses the launcher's
+UID/GID and private service state so application writes cannot leave root-owned configuration
+that prevents the next launch; both model binds remain read-only. Preparation never runs
+at model startup. The provisioned prepared directory must contain its `complete` marker.
+
+An elastic GPU encoder reservation of 2048 MiB crossed the 500 MiB safety floor (458 MiB
+free on the first image); 3072 MiB passed red/blue images through 2048×2048 with at least
+871 MiB sampled free. Expert capacity restored from 8225 to 9295 after encoder unload,
+and all three markers in a cached 128K conversation survived each image and unload.
+NoSpec passed 500K retrieval with short answers; full-depth 384-token NoSpec performance
+remains unmeasured. Do not describe configured 512K as a full-depth throughput result.
+
 ## Strata Config (Qwen3.8 Flash Next)
 
 `qwen3.8-flash-next-strata-sm86-cuda0` runs `gitea.va.reichard.io/evan/strata:sm86` with

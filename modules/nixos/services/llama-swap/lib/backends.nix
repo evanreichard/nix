@@ -100,6 +100,8 @@ rec {
       ]
     );
 
+  strataQwen4Image = "gitea.va.reichard.io/evan/strata@sha256:cfe08edfa83ea98cf1c498cf77de2390272302f71cd049721af7f7b956a2f3e2";
+
   # The Strata image is built locally for sm_86 because its CUDA engine is not portable to
   # the host's Pascal card. Model weights and preparation artifacts live in the persistent
   # data bind; only the RTX 3090 is exposed through CDI device 1, while GPU=0 is the

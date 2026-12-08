@@ -56,6 +56,19 @@ in
     };
   };
 
+  qwen4Strata = {
+    mode = "hybrid";
+    defaults.level = "high";
+    controls.level = requestControl "reasoning_effort" // {
+      values = [
+        "none"
+        "low"
+        "high"
+        "xhigh"
+      ];
+    };
+  };
+
   qwen38LlamaCpp = {
     mode = "hybrid";
     defaults = {
