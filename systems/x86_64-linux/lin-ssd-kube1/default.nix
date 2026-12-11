@@ -15,7 +15,7 @@ in
   system.stateVersion = "26.05";
   time.timeZone = "UTC";
 
-  networking.firewall.allowedTCPPorts = [ 443 ];
+  networking.firewall.allowedTCPPorts = [ 80 443 ];
 
   boot.loader.grub = {
     efiSupport = true;
