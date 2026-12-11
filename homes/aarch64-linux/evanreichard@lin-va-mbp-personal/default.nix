@@ -86,5 +86,11 @@ in
     rke2_kubeconfig = {
       path = "${config.home.homeDirectory}/.kube/lin-va-kube";
     };
+    rke2_kubeconfig_ovh = {
+      path = "${config.home.homeDirectory}/.kube/lin-ovh-kube";
+    };
+    rke2_kubeconfig_ssdnodes = {
+      path = "${config.home.homeDirectory}/.kube/lin-ssd-kube";
+    };
   };
 }

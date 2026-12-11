@@ -31,6 +31,8 @@ in
   };
   # Preserve Installed Labels - Defaults are disk-main-bios-boot and disk-main-boot, respectively; the latter identifies this host's BIOS partition, not its ESP.
 
+  services.rke2.extraFlags = [ "--tls-san=100.64.0.8" ];
+
   reichard = {
     nix = enabled;
 
