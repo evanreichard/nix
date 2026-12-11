@@ -28,7 +28,16 @@ in
   };
   # Preserve Installed Labels - Defaults are disk-main-bios-boot and disk-main-boot, respectively; the latter identifies this host's BIOS partition, not its ESP.
 
-  services.rke2.extraFlags = [ "--tls-san=100.64.0.9" ];
+  # Pod DNS - The host's Tailscale DNS proxy is not reachable from the pod network.
+  environment.etc."rke2-resolv.conf".text = ''
+    nameserver 1.1.1.1
+    nameserver 8.8.8.8
+  '';
+
+  services.rke2.extraFlags = [
+    "--tls-san=100.64.0.9"
+    "--resolv-conf=/etc/rke2-resolv.conf"
+  ];
 
   reichard = {
     nix = enabled;
