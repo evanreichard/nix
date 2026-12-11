@@ -1,6 +1,6 @@
 ---
 name: llm-inference-tuning
-description: Measure and tune local llama.cpp or vLLM inference: GPU/CPU placement, expert caching, KV/context, quantization and speculative decoding, with cold-prefix latency comparisons.
+description: "Measure and tune local llama.cpp or vLLM inference: GPU/CPU placement, expert caching, KV/context, quantization and speculative decoding, with cold-prefix latency comparisons."
 ---
 
 # LLM Inference Tuning
