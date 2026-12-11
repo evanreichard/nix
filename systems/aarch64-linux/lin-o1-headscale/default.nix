@@ -64,9 +64,6 @@ in
       base_domain = "ts.reichard.dev";
       nameservers = {
         global = [ "10.0.20.20" ];
-        split = {
-          "va.reichard.dev" = [ "10.0.20.20" ];
-        };
       };
     };
   };
