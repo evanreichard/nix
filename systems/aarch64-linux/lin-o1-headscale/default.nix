@@ -61,11 +61,11 @@ in
   services.headscale.settings = {
     server_url = "https://headscale.reichard.io";
     dns = {
-      base_domain = "reichard.dev";
+      base_domain = "ts.reichard.dev";
       nameservers = {
-        global = [ "9.9.9.9" ];
+        global = [ "1.1.1.1" ];
         split = {
-          "reichard.io" = [ "10.0.20.20" ];
+          "va.reichard.dev" = [ "10.0.20.20" ];
         };
       };
     };
