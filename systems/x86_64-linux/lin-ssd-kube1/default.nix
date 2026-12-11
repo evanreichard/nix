@@ -22,6 +22,12 @@ in
     efiInstallAsRemovable = true;
   };
 
+  disko.devices.disk.main.content.partitions = {
+    bios-boot.label = "disk-main-boot";
+    boot.label = "disk-main-ESP";
+  };
+  # Preserve Installed Labels - Defaults are disk-main-bios-boot and disk-main-boot, respectively; the latter identifies this host's BIOS partition, not its ESP.
+
   reichard = {
     nix = enabled;
 
