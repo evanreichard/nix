@@ -399,7 +399,7 @@ in
             ];
             synthetic.apiKey = "${config.sops.placeholder.synthetic_apikey}";
             kagi.token = "${config.sops.placeholder.kagi_token}";
-            searxng.baseUrl = "https://search.va.reichard.io";
+            searxng.baseUrl = "https://search.va.reichard.dev";
           };
           webFetch.providerPriority = [
             "camoufox"
@@ -412,7 +412,7 @@ in
       templates."pi-stats.json" = {
         path = "${config.home.homeDirectory}/.pi/agent/pi-stats.json";
         content = builtins.toJSON {
-          serverUrl = "https://pi-stats.va.reichard.io";
+          serverUrl = "https://pi-stats.va.reichard.dev";
           pushToken = config.sops.placeholder.pi_stats_push_token;
         };
       };
