@@ -37,6 +37,7 @@ in
   services.rke2.extraFlags = [
     "--tls-san=100.64.0.9"
     "--resolv-conf=/etc/rke2-resolv.conf"
+    "--kubelet-arg=pod-max-pids=512"
   ];
 
   reichard = {
