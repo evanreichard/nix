@@ -22,10 +22,10 @@
 }:
 
 let
-  version = "1.6.1";
+  version = "1.10.0";
   aiModelData = fetchurl {
     url = "https://registry.npmjs.org/@earendil-works/pi-ai/-/pi-ai-${version}.tgz";
-    hash = "sha256-GSxAe9acBjWMaFGapikK3INisTK+6RF0gMdgRFbVBzs=";
+    hash = "sha256-9CBEAIPUAZ6VfrqoytZ9gYc8ZmIy8Ii5vE3UrlWNfBE=";
   };
 in
 buildNpmPackage rec {
@@ -34,12 +34,12 @@ buildNpmPackage rec {
 
   src = fetchFromGitHub {
     owner = "earendil-works";
-    repo = "pi-mono";
+    repo = "pi";
     rev = "v${version}";
-    hash = "sha256-0sJNgCA6p1ZwsxI3tumtPu2LEqECt1Hqv1jQ+ASe2EY=";
+    hash = "sha256-ip/MzyjVi29f2MoYCYYPIN3UpeUmAElD2U7D/h5A6KE=";
   };
 
-  npmDepsHash = "sha256-WLez4/tAmJIQysd/0J6qHm64vo6zCgaaubrtcoVXBsk=";
+  npmDepsHash = "sha256-Y9cQ9Ow4hC/nY7fxpDziEPU3BNVZXsWXYHvYQGI7X30=";
 
   # Session bridge API - lets pi-remote attach to the stock interactive session as a client.
   # Rebase on every version bump; the tests in the patch are not run by this build.
@@ -119,9 +119,9 @@ buildNpmPackage rec {
 
   meta = {
     description = "Coding agent CLI with read, bash, edit, write tools and session management";
-    homepage = "https://github.com/earendil-works/pi-mono";
+    homepage = "https://github.com/earendil-works/pi";
     downloadPage = "https://www.npmjs.com/package/@earendil-works/pi-coding-agent";
-    changelog = "https://github.com/earendil-works/pi-mono/blob/main/packages/coding-agent/CHANGELOG.md";
+    changelog = "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/CHANGELOG.md";
     license = lib.licenses.mit;
     maintainers = with lib.maintainers; [ evanreichard ];
     mainProgram = "pi";

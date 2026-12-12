@@ -1,6 +1,6 @@
 # pi-coding-agent Packaging Notes
 
-Built from the `earendil-works/pi-mono` monorepo with `buildNpmPackage`, pinned to the `v${version}` tag.
+Built from the `earendil-works/pi` monorepo with `buildNpmPackage`, pinned to the `v${version}` tag.
 
 ## Model Data Comes From the Published Tarball
 
@@ -22,9 +22,9 @@ Built from the `earendil-works/pi-mono` monorepo with `buildNpmPackage`, pinned 
 
 ## Session Bridge Patch
 
-`session-bridge.patch` adds `SESSION_BRIDGE_API_VERSION = 1` and `pi.registerSessionBridge()`, which lets a companion UI (pi-remote) attach to the interactive session Pi already owns: module-level bridge registration, the stock extension UI context, and live terminal components. Pi keeps session replacement and shutdown; the bridge only observes and wraps what extensions receive. `../pi-remote/patches/pi-<version>-session-bridge.patch` is a copy of the same file and must match it byte for byte.
+`session-bridge.patch` adds `SESSION_BRIDGE_API_VERSION = 1` and `pi.registerSessionBridge()`, which lets a companion UI (pi-remote) attach to the interactive session Pi already owns: module-level bridge registration, the stock extension UI context, and live terminal components. Pi keeps session replacement and shutdown; the bridge only observes and wraps what extensions receive. The pi-remote repository's `patches/pi-<version>-session-bridge.patch` is the source of this file; keep the packaged copy byte-identical.
 
-Rebase against the pristine release tag on every bump, never against an installed bundle: `git clone --branch v<version>`, `git apply --reject`, resolve rejects, then regenerate with `git diff --src-prefix=i/ --dst-prefix=w/` so the `i/`/`w/` prefixes stay. Between 1.5.0 and 1.5.2 the rejected hunks were import-only (loader, extension types, interactive mode) plus the changelog header; the appended fields and methods applied with offsets. Verify with `git apply --check` on a fresh clone, `npm run build` in the checkout, and `vitest run test/session-bridge.test.ts`, since this derivation does not run that test.
+Rebase in the pi-remote repository against the pristine release tag on every bump, never against an installed bundle, then copy the verified patch here. Unified diff prefixes may be `a/`/`b/` or `i/`/`w/`; both apply with the default strip level. Verify with `git apply --check` on a fresh clone, `npm run build` in the checkout, and `vitest run test/session-bridge.test.ts`, since this derivation does not run that test.
 
 ## Backwards Compatibility
 

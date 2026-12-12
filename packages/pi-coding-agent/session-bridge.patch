@@ -1,8 +1,8 @@
-diff --git i/packages/coding-agent/docs/extensions.md w/packages/coding-agent/docs/extensions.md
-index 19184b1..ee01e1f 100644
---- i/packages/coding-agent/docs/extensions.md
-+++ w/packages/coding-agent/docs/extensions.md
-@@ -3278,6 +3278,8 @@ const highlighted = highlightCode(code, lang);
+diff --git a/packages/coding-agent/docs/extensions.md b/packages/coding-agent/docs/extensions.md
+index ea69dbb..4122005 100644
+--- a/packages/coding-agent/docs/extensions.md
++++ b/packages/coding-agent/docs/extensions.md
+@@ -3309,6 +3309,8 @@ const highlighted = highlightCode(code, lang);
  
  Use `ctx.mode === "tui"` before TUI-specific features (`custom()`, component factories, terminal input). Use `ctx.hasUI` before dialog and notification methods that work in both TUI and RPC modes.
  
@@ -11,11 +11,11 @@ index 19184b1..ee01e1f 100644
  <a id="use-examples-as-the-implementation-reference"></a>
  
  ## Examples Reference
-diff --git i/packages/coding-agent/docs/session-bridge.md w/packages/coding-agent/docs/session-bridge.md
+diff --git a/packages/coding-agent/docs/session-bridge.md b/packages/coding-agent/docs/session-bridge.md
 new file mode 100644
 index 0000000..631e9c4
 --- /dev/null
-+++ w/packages/coding-agent/docs/session-bridge.md
++++ b/packages/coding-agent/docs/session-bridge.md
 @@ -0,0 +1,26 @@
 +# Session bridges
 +
@@ -43,10 +43,10 @@ index 0000000..631e9c4
 +A factory failure is reported as an extension error and leaves the preceding UI context active, so a failed optional companion cannot prevent the local terminal from starting. Callback errors from render-change subscriptions are isolated from terminal rendering.
 +
 +The API exposes terminal component objects and narrow authored tool sources, not rendered snapshots or a remote protocol. The companion owns semantic descriptions, network transport, access control, and how unsupported components appear remotely. No module substitutions or load-order priority are required.
-diff --git i/packages/coding-agent/src/core/agent-session.ts w/packages/coding-agent/src/core/agent-session.ts
-index 3967ae0..04b9c29 100644
---- i/packages/coding-agent/src/core/agent-session.ts
-+++ w/packages/coding-agent/src/core/agent-session.ts
+diff --git a/packages/coding-agent/src/core/agent-session.ts b/packages/coding-agent/src/core/agent-session.ts
+index 2db93c9..22928a4 100644
+--- a/packages/coding-agent/src/core/agent-session.ts
++++ b/packages/coding-agent/src/core/agent-session.ts
 @@ -122,6 +122,7 @@ import type { ModelRuntime } from "./model-runtime.ts";
  import { NestedToolCallRunner } from "./nested-tool-calls.ts";
  import { expandPromptTemplate, type PromptTemplate } from "./prompt-templates.ts";
@@ -55,7 +55,7 @@ index 3967ae0..04b9c29 100644
  import { exportSessionToJsonl } from "./session-export.ts";
  import {
  	type BranchSummaryEntry,
-@@ -315,6 +316,7 @@ export interface AgentSessionConfig {
+@@ -316,6 +317,7 @@ export interface AgentSessionConfig {
  
  export interface ExtensionBindings {
  	uiContext?: ExtensionUIContext;
@@ -63,7 +63,7 @@ index 3967ae0..04b9c29 100644
  	mode?: ExtensionMode;
  	commandContextActions?: ExtensionCommandContextActions;
  	abortHandler?: () => void;
-@@ -493,6 +495,7 @@ export class AgentSession {
+@@ -516,6 +518,7 @@ export class AgentSession {
  	private _baseToolsOverride?: Record<string, AgentTool>;
  	private _sessionStartEvent: SessionStartEvent;
  	private _extensionUIContext?: ExtensionUIContext;
@@ -71,7 +71,7 @@ index 3967ae0..04b9c29 100644
  	private _extensionMode: ExtensionMode = "print";
  	private _extensionCommandContextActions?: ExtensionCommandContextActions;
  	private _extensionAbortHandler?: () => void;
-@@ -3426,6 +3429,7 @@ export class AgentSession {
+@@ -3498,6 +3501,7 @@ export class AgentSession {
  	}
  
  	async bindExtensions(bindings: ExtensionBindings): Promise<void> {
@@ -79,7 +79,7 @@ index 3967ae0..04b9c29 100644
  		if (bindings.uiContext !== undefined) {
  			this._extensionUIContext = bindings.uiContext;
  		}
-@@ -3505,13 +3509,21 @@ export class AgentSession {
+@@ -3577,13 +3581,21 @@ export class AgentSession {
  	}
  
  	private _applyExtensionBindings(runner: ExtensionRunner): void {
@@ -104,19 +104,19 @@ index 3967ae0..04b9c29 100644
  	}
  
  	private _refreshCurrentModelFromRegistry(): void {
-diff --git i/packages/coding-agent/src/core/extensions/loader.ts w/packages/coding-agent/src/core/extensions/loader.ts
-index 5e0aee1..de64e96 100644
---- i/packages/coding-agent/src/core/extensions/loader.ts
-+++ w/packages/coding-agent/src/core/extensions/loader.ts
+diff --git a/packages/coding-agent/src/core/extensions/loader.ts b/packages/coding-agent/src/core/extensions/loader.ts
+index 880ecfb..d9dc6d5 100644
+--- a/packages/coding-agent/src/core/extensions/loader.ts
++++ b/packages/coding-agent/src/core/extensions/loader.ts
 @@ -18,6 +18,7 @@ import type { ExecOptions } from "../exec.ts";
  import { execCommand } from "../exec.ts";
  import { type McpServerConfig, McpServerRegistry, validateMcpServerConfig } from "../mcp-servers.ts";
  import { readPiManifest } from "../pi-manifest.ts";
 +import type { SessionBridgeFactory } from "../session-bridge.ts";
- import { createSyntheticSourceInfo, getSyntheticPathSource, isSyntheticPath } from "../source-info.ts";
- import { time } from "../timings.ts";
- import type { ModelRouteRequest, VirtualModelDefinition } from "../virtual-models.ts";
-@@ -384,6 +385,13 @@ function createExtensionAPI(
+ import {
+ 	createSyntheticSourceInfo,
+ 	getResourcePathKey,
+@@ -394,6 +395,13 @@ function createExtensionAPI(
  			extension.toolRenderers.push(resolver);
  		},
  
@@ -130,10 +130,10 @@ index 5e0aee1..de64e96 100644
  		// Flag access - checks extension registered it, reads from runtime
  		getFlag(name: string): boolean | string | undefined {
  			assertActive();
-diff --git i/packages/coding-agent/src/core/extensions/runner.ts w/packages/coding-agent/src/core/extensions/runner.ts
-index d62cb05..ce7e08e 100644
---- i/packages/coding-agent/src/core/extensions/runner.ts
-+++ w/packages/coding-agent/src/core/extensions/runner.ts
+diff --git a/packages/coding-agent/src/core/extensions/runner.ts b/packages/coding-agent/src/core/extensions/runner.ts
+index 0d034ce..57f55be 100644
+--- a/packages/coding-agent/src/core/extensions/runner.ts
++++ b/packages/coding-agent/src/core/extensions/runner.ts
 @@ -17,6 +17,7 @@ import type { ResourceDiagnostic } from "../diagnostics.ts";
  import type { KeybindingsConfig } from "../keybindings.ts";
  import type { ModelRegistry } from "../model-registry.ts";
@@ -142,7 +142,7 @@ index d62cb05..ce7e08e 100644
  import type { SessionManager } from "../session-manager.ts";
  import {
  	type BuildSystemPromptOptions,
-@@ -574,6 +575,25 @@ export class ExtensionRunner {
+@@ -575,6 +576,25 @@ export class ExtensionRunner {
  		this.reloadHandler = async () => {};
  	}
  
@@ -168,19 +168,19 @@ index d62cb05..ce7e08e 100644
  	setUIContext(uiContext?: ExtensionUIContext, mode: ExtensionMode = "print"): void {
  		this.uiContext = uiContext ? this.wrapUIPromptContext(uiContext) : noOpUIContext;
  		this.mode = mode;
-diff --git i/packages/coding-agent/src/core/extensions/types.ts w/packages/coding-agent/src/core/extensions/types.ts
-index e17ec8a..c7d0535 100644
---- i/packages/coding-agent/src/core/extensions/types.ts
-+++ w/packages/coding-agent/src/core/extensions/types.ts
-@@ -69,6 +69,7 @@ import type { McpServerConfig, McpServerRegistry, RegisteredMcpServer } from "..
- import type { CustomMessage } from "../messages.ts";
+diff --git a/packages/coding-agent/src/core/extensions/types.ts b/packages/coding-agent/src/core/extensions/types.ts
+index 3f63df0..4bd1384 100644
+--- a/packages/coding-agent/src/core/extensions/types.ts
++++ b/packages/coding-agent/src/core/extensions/types.ts
+@@ -69,6 +69,7 @@ import type { CustomMessage } from "../messages.ts";
  import type { ModelRegistry } from "../model-registry.ts";
  import type { ScopedModel } from "../model-resolver.ts";
+ import type { ProviderModelConfig } from "../provider-composer.ts";
 +import type { SessionBridgeFactory } from "../session-bridge.ts";
  import type {
  	BranchSummaryEntry,
  	CompactionEntry,
-@@ -1780,6 +1781,9 @@ export interface ExtensionAPI {
+@@ -1800,6 +1801,9 @@ export interface ExtensionAPI {
  	/** Choose how tool calls are drawn. Resolvers run in extension load order. */
  	registerToolRenderer(resolver: ToolRendererResolver): void;
  
@@ -190,7 +190,7 @@ index e17ec8a..c7d0535 100644
  	// =========================================================================
  	// Actions
  	// =========================================================================
-@@ -2338,6 +2342,7 @@ export interface Extension {
+@@ -2336,6 +2340,7 @@ export interface Extension {
  	tools: Map<string, RegisteredTool>;
  	messageRenderers: Map<string, MessageRenderer>;
  	toolRenderers?: ToolRendererResolver[];
@@ -198,11 +198,11 @@ index e17ec8a..c7d0535 100644
  	markdownTransformer?: MarkdownTransformerRegistration;
  	entryRenderers?: Map<string, EntryRenderer>;
  	commands: Map<string, RegisteredCommand>;
-diff --git i/packages/coding-agent/src/core/session-bridge.ts w/packages/coding-agent/src/core/session-bridge.ts
+diff --git a/packages/coding-agent/src/core/session-bridge.ts b/packages/coding-agent/src/core/session-bridge.ts
 new file mode 100644
 index 0000000..9e6b73c
 --- /dev/null
-+++ w/packages/coding-agent/src/core/session-bridge.ts
++++ b/packages/coding-agent/src/core/session-bridge.ts
 @@ -0,0 +1,44 @@
 +import type { Component } from "@earendil-works/pi-tui";
 +import type { AgentSession } from "./agent-session.ts";
@@ -248,11 +248,11 @@ index 0000000..9e6b73c
 +
 +/** Attach to the existing interactive session; an optional return value wraps extension UI without replacing the terminal. */
 +export type SessionBridgeFactory = (context: SessionBridgeContext) => ExtensionUIContext | undefined;
-diff --git i/packages/coding-agent/src/index.ts w/packages/coding-agent/src/index.ts
-index bfa256a..a62bb77 100644
---- i/packages/coding-agent/src/index.ts
-+++ w/packages/coding-agent/src/index.ts
-@@ -280,6 +280,14 @@ export {
+diff --git a/packages/coding-agent/src/index.ts b/packages/coding-agent/src/index.ts
+index bdf4690..6cf7c16 100644
+--- a/packages/coding-agent/src/index.ts
++++ b/packages/coding-agent/src/index.ts
+@@ -283,6 +283,14 @@ export {
  	createWriteTool,
  	type PromptTemplate,
  } from "./core/sdk.ts";
@@ -267,10 +267,10 @@ index bfa256a..a62bb77 100644
  export {
  	type BranchSummaryEntry,
  	buildContextEntries,
-diff --git i/packages/coding-agent/src/modes/interactive/components/tool-execution.ts w/packages/coding-agent/src/modes/interactive/components/tool-execution.ts
+diff --git a/packages/coding-agent/src/modes/interactive/components/tool-execution.ts b/packages/coding-agent/src/modes/interactive/components/tool-execution.ts
 index f043d08..8b5dc3b 100644
---- i/packages/coding-agent/src/modes/interactive/components/tool-execution.ts
-+++ w/packages/coding-agent/src/modes/interactive/components/tool-execution.ts
+--- a/packages/coding-agent/src/modes/interactive/components/tool-execution.ts
++++ b/packages/coding-agent/src/modes/interactive/components/tool-execution.ts
 @@ -4,13 +4,16 @@ import {
  	Container,
  	getCapabilities,
@@ -382,11 +382,11 @@ index f043d08..8b5dc3b 100644
  	}
  
  	private getTextOutput(): string {
-diff --git i/packages/coding-agent/src/modes/interactive/interactive-mode.ts w/packages/coding-agent/src/modes/interactive/interactive-mode.ts
-index 2b0a15c..1ab3a94 100644
---- i/packages/coding-agent/src/modes/interactive/interactive-mode.ts
-+++ w/packages/coding-agent/src/modes/interactive/interactive-mode.ts
-@@ -109,6 +109,7 @@ import { findMatchingProviders } from "../../core/provider-matching.ts";
+diff --git a/packages/coding-agent/src/modes/interactive/interactive-mode.ts b/packages/coding-agent/src/modes/interactive/interactive-mode.ts
+index e41f847..3a32736 100644
+--- a/packages/coding-agent/src/modes/interactive/interactive-mode.ts
++++ b/packages/coding-agent/src/modes/interactive/interactive-mode.ts
+@@ -116,6 +116,7 @@ import { findMatchingProviders } from "../../core/provider-matching.ts";
  import { RADIUS_PROVIDER_ID } from "../../core/radius.ts";
  import { planRadiusMcpServer } from "../../core/radius-mcp.ts";
  import type { ResourceDiagnostic } from "../../core/resource-loader.ts";
@@ -394,7 +394,7 @@ index 2b0a15c..1ab3a94 100644
  import {
  	formatMissingSessionCwdPrompt,
  	getMissingSessionCwdOptions,
-@@ -616,6 +617,11 @@ export class InteractiveMode {
+@@ -676,6 +677,11 @@ export class InteractiveMode {
  
  	// Messages queued while compaction is running
  	private compactionQueuedMessages: CompactionQueuedMessage[] = [];
@@ -406,7 +406,7 @@ index 2b0a15c..1ab3a94 100644
  
  	// Shutdown state
  	private shutdownRequested = false;
-@@ -971,6 +977,20 @@ export class InteractiveMode {
+@@ -1037,6 +1043,20 @@ export class InteractiveMode {
  	}
  
  	private mountInteractiveTui(tui: TuiMainScreen | TuiAltScreen, components: readonly Component[]): void {
@@ -427,7 +427,7 @@ index 2b0a15c..1ab3a94 100644
  		for (const component of components) tui.addChild(component);
  		if (TuiLayouts.isViewportTUI(tui)) {
  			if (!this.fullscreenLayoutRoot) throw new Error("Fullscreen layout is not initialized");
-@@ -2147,6 +2167,7 @@ export class InteractiveMode {
+@@ -2199,6 +2219,7 @@ export class InteractiveMode {
  		const uiContext = this.createExtensionUIContext();
  		await this.session.bindExtensions({
  			uiContext,
@@ -435,7 +435,7 @@ index 2b0a15c..1ab3a94 100644
  			mode: "tui",
  			abortHandler: () => {
  				this.restoreQueuedMessagesToEditor({ abort: true });
-@@ -2184,7 +2205,7 @@ export class InteractiveMode {
+@@ -2236,7 +2257,7 @@ export class InteractiveMode {
  						return { cancelled: true };
  					}
  
@@ -444,7 +444,7 @@ index 2b0a15c..1ab3a94 100644
  					this.renderInitialMessages();
  					if (result.editorText && !this.editor.getText().trim()) {
  						this.editor.setText(result.editorText);
-@@ -2220,6 +2241,72 @@ export class InteractiveMode {
+@@ -2272,6 +2293,72 @@ export class InteractiveMode {
  		this.showStartupNoticesIfNeeded();
  	}
  
@@ -517,7 +517,7 @@ index 2b0a15c..1ab3a94 100644
  	private applyFullscreenScrollbarSetting(): void {
  		this.transcriptScrollView?.setScrollbar(this.settingsManager.getFullscreenScrollbar());
  	}
-@@ -2395,9 +2482,49 @@ export class InteractiveMode {
+@@ -2449,9 +2536,49 @@ export class InteractiveMode {
  		return true;
  	}
  
@@ -568,7 +568,7 @@ index 2b0a15c..1ab3a94 100644
  		this.pendingMessagesContainer.clear();
  		this.pendingBashComponents = [];
  		this.compactionQueuedMessages = [];
-@@ -3654,7 +3781,7 @@ export class InteractiveMode {
+@@ -3719,7 +3846,7 @@ export class InteractiveMode {
  				} else if (event.entry.type === "compaction") {
  					const entries = this.sessionManager.buildContextEntries();
  					if (entries[0]?.id !== event.entry.id) break;
@@ -577,7 +577,7 @@ index 2b0a15c..1ab3a94 100644
  					const branch = this.sessionManager.getBranch();
  					const compactionIndex = branch.findIndex((entry) => entry.id === event.entry.id);
  					const entriesAfterCompaction = new Set(branch.slice(compactionIndex + 1).map((entry) => entry.id));
-@@ -3720,21 +3847,7 @@ export class InteractiveMode {
+@@ -3785,21 +3912,7 @@ export class InteractiveMode {
  					for (const content of this.streamingMessage.content) {
  						if (content.type === "toolCall") {
  							if (!this.pendingTools.has(content.id)) {
@@ -600,7 +600,7 @@ index 2b0a15c..1ab3a94 100644
  								this.pendingTools.set(content.id, component);
  							} else {
  								const component = this.pendingTools.get(content.id);
-@@ -3799,21 +3912,7 @@ export class InteractiveMode {
+@@ -3864,21 +3977,7 @@ export class InteractiveMode {
  				if (event.parentToolCallId) break;
  				let component = this.pendingTools.get(event.toolCallId);
  				if (!component) {
@@ -623,7 +623,7 @@ index 2b0a15c..1ab3a94 100644
  					this.pendingTools.set(event.toolCallId, component);
  				}
  				component.markExecutionStarted();
-@@ -3903,7 +4002,7 @@ export class InteractiveMode {
+@@ -3968,7 +4067,7 @@ export class InteractiveMode {
  					if (entries[0]?.type !== "compaction") {
  						throw new Error("Completed compaction is missing from the session context");
  					}
@@ -632,7 +632,7 @@ index 2b0a15c..1ab3a94 100644
  					// The latest compaction is prepended for model context; append it below at its chronological position.
  					this.renderSessionEntries(entries.slice(1));
  					this.addMessageToChat(
-@@ -4260,21 +4359,7 @@ export class InteractiveMode {
+@@ -4325,21 +4424,7 @@ export class InteractiveMode {
  				// Render tool call components
  				for (const content of message.content) {
  					if (content.type === "toolCall") {
@@ -655,7 +655,7 @@ index 2b0a15c..1ab3a94 100644
  
  						if (message.stopReason === "aborted" || message.stopReason === "error") {
  							let errorMessage: string;
-@@ -4496,7 +4581,7 @@ export class InteractiveMode {
+@@ -4561,7 +4646,7 @@ export class InteractiveMode {
  	}
  
  	private rebuildChatFromMessages(): void {
@@ -664,7 +664,7 @@ index 2b0a15c..1ab3a94 100644
  		this.renderSessionEntries(this.sessionManager.buildContextEntries());
  	}
  
-@@ -5913,7 +5998,7 @@ export class InteractiveMode {
+@@ -6007,7 +6092,7 @@ export class InteractiveMode {
  						}
  
  						// Update UI
@@ -673,7 +673,7 @@ index 2b0a15c..1ab3a94 100644
  						this.renderInitialMessages();
  						if (result.editorText && !this.editor.getText().trim()) {
  							this.editor.setText(result.editorText);
-@@ -7343,6 +7428,7 @@ export class InteractiveMode {
+@@ -7473,6 +7558,7 @@ export class InteractiveMode {
  	}
  
  	stop(fullscreenExitOutput = this.settingsManager.getFullscreenExitOutput()): void {
@@ -681,12 +681,52 @@ index 2b0a15c..1ab3a94 100644
  		this.disposeActiveSelector();
  		if (this.settingsManager.getShowTerminalProgress()) {
  			this.ui.terminal.setProgress(false);
-diff --git i/packages/coding-agent/test/session-bridge.test.ts w/packages/coding-agent/test/session-bridge.test.ts
+diff --git a/packages/coding-agent/test/interactive-mode-compaction.test.ts b/packages/coding-agent/test/interactive-mode-compaction.test.ts
+index f9606cf..6b6fb5d 100644
+--- a/packages/coding-agent/test/interactive-mode-compaction.test.ts
++++ b/packages/coding-agent/test/interactive-mode-compaction.test.ts
+@@ -151,6 +151,8 @@ describe("InteractiveMode compaction events", () => {
+ 			defaultEditor: {},
+ 			statusContainer: { clear: vi.fn() },
+ 			chatContainer: { clear: vi.fn() },
++			clearChat: Reflect.get(InteractiveMode.prototype, "clearChat") as () => void,
++			sessionBridgeToolRows: new Map<never, never>(),
+ 			sessionManager: { buildContextEntries: vi.fn().mockReturnValue([latestCompaction, previousCompaction]) },
+ 			renderSessionEntries: vi.fn(),
+ 			addMessageToChat: vi.fn(),
+diff --git a/packages/coding-agent/test/interactive-mode-tree-navigation.test.ts b/packages/coding-agent/test/interactive-mode-tree-navigation.test.ts
+index 0f63faf..d6b63df 100644
+--- a/packages/coding-agent/test/interactive-mode-tree-navigation.test.ts
++++ b/packages/coding-agent/test/interactive-mode-tree-navigation.test.ts
+@@ -34,6 +34,8 @@ function createTreeUI() {
+ 		defaultEditor: { onEscape },
+ 		editor: { getText: () => "", setText: vi.fn() },
+ 		chatContainer: new Container(),
++		clearChat: Reflect.get(InteractiveMode.prototype, "clearChat") as () => void,
++		sessionBridgeToolRows: new Map<never, never>(),
+ 		isInitialized: true,
+ 		footer: { invalidate: vi.fn() },
+ 		ui: { terminal: { rows: 24, setProgress: vi.fn() }, requestRender: vi.fn() },
+diff --git a/packages/coding-agent/test/interactive-tui.test.ts b/packages/coding-agent/test/interactive-tui.test.ts
+index ffb9e1a..8c1a32e 100644
+--- a/packages/coding-agent/test/interactive-tui.test.ts
++++ b/packages/coding-agent/test/interactive-tui.test.ts
+@@ -154,6 +154,9 @@ describe("createInteractiveTui", () => {
+ 			options: { tuiMode: "regular" as TuiMode },
+ 			themeController: { rebindTui: () => {} },
+ 			extensionTerminalInputSubscriptions: new Set<never>(),
++			sessionBridgeListeners: new Set<() => void>(),
++			sessionBridgeRenderers: new WeakSet<object>(),
++			sessionBridgeFrameHandlers: [],
+ 		}) as SwitchContext;
+ 		stableUi = createInteractiveTuiReference(() => context.renderer);
+ 		context.ui = stableUi;
+diff --git a/packages/coding-agent/test/session-bridge.test.ts b/packages/coding-agent/test/session-bridge.test.ts
 new file mode 100644
-index 0000000..2a9fb09
+index 0000000..ee2443f
 --- /dev/null
-+++ w/packages/coding-agent/test/session-bridge.test.ts
-@@ -0,0 +1,242 @@
++++ b/packages/coding-agent/test/session-bridge.test.ts
+@@ -0,0 +1,244 @@
 +import { mkdtempSync, rmSync } from "node:fs";
 +import { tmpdir } from "node:os";
 +import { join } from "node:path";
@@ -694,6 +734,7 @@ index 0000000..2a9fb09
 +import { Type } from "typebox";
 +import { afterEach, describe, expect, it } from "vitest";
 +import { VirtualTerminal } from "../../tui/test/virtual-terminal.ts";
++import type { AgentSessionEvent } from "../src/core/agent-session.ts";
 +import {
 +	createAgentSessionFromServices,
 +	createAgentSessionRuntime,
@@ -847,9 +888,10 @@ index 0000000..2a9fb09
 +			expect([hookCalls, layoutCalls]).toEqual(before);
 +			return value;
 +		};
-+		await mode["handleEvent"]({ type: "tool_execution_start", ...key, args: {} });
++		const handleEvent = (Reflect.get(mode, "handleEvent") as (event: AgentSessionEvent) => Promise<void>).bind(mode);
++		await handleEvent({ type: "tool_execution_start", ...key, args: {} });
 +		expect(present()).toEqual({ title: "run task" });
-+		await mode["handleEvent"]({
++		await handleEvent({
 +			type: "tool_execution_update",
 +			...key,
 +			args: {},
@@ -857,7 +899,7 @@ index 0000000..2a9fb09
 +		});
 +		expect(present()).toEqual({ title: "run task · deep" });
 +		expect(changed).toEqual([key.toolCallId, key.toolCallId]);
-+		await mode["handleEvent"]({
++		await handleEvent({
 +			type: "tool_execution_end",
 +			...key,
 +			result: { content: [], details: { expandedOnly: true } },
@@ -929,11 +971,11 @@ index 0000000..2a9fb09
 +		expect(terminal.getViewport().join("\n")).toContain("still interactive");
 +	});
 +});
-diff --git i/packages/tui/src/components/markdown.ts w/packages/tui/src/components/markdown.ts
-index 5add5a7..ec3035c 100644
---- i/packages/tui/src/components/markdown.ts
-+++ w/packages/tui/src/components/markdown.ts
-@@ -352,6 +352,11 @@ export class Markdown implements Component {
+diff --git a/packages/tui/src/components/markdown.ts b/packages/tui/src/components/markdown.ts
+index 62d9a3c..c589264 100644
+--- a/packages/tui/src/components/markdown.ts
++++ b/packages/tui/src/components/markdown.ts
+@@ -433,6 +433,11 @@ export class Markdown implements Component {
  		this.options = options ? { ...options } : {};
  	}
  
@@ -945,10 +987,10 @@ index 5add5a7..ec3035c 100644
  	setText(text: string): void {
  		this.text = text;
  		this.clearRenderCache();
-diff --git i/packages/tui/src/components/text.ts w/packages/tui/src/components/text.ts
+diff --git a/packages/tui/src/components/text.ts b/packages/tui/src/components/text.ts
 index 26740c5..a2957b4 100644
---- i/packages/tui/src/components/text.ts
-+++ w/packages/tui/src/components/text.ts
+--- a/packages/tui/src/components/text.ts
++++ b/packages/tui/src/components/text.ts
 @@ -22,6 +22,11 @@ export class Text implements Component {
  		this.customBgFn = customBgFn;
  	}
@@ -961,11 +1003,11 @@ index 26740c5..a2957b4 100644
  	setText(text: string): void {
  		// Renderers often set the same text on every update; keep the wrapped lines then.
  		if (text === this.text) return;
-diff --git i/packages/tui/src/tui.ts w/packages/tui/src/tui.ts
-index 6672529..61ae8d1 100644
---- i/packages/tui/src/tui.ts
-+++ w/packages/tui/src/tui.ts
-@@ -566,6 +566,8 @@ export interface TUI extends Component {
+diff --git a/packages/tui/src/tui.ts b/packages/tui/src/tui.ts
+index 561cae0..324f303 100644
+--- a/packages/tui/src/tui.ts
++++ b/packages/tui/src/tui.ts
+@@ -564,6 +564,8 @@ export interface TUI extends Component {
  	renderNow(force?: boolean): void;
  	requestRender(force?: boolean): void;
  	addInputListener(listener: TuiInputListener): () => void;
@@ -974,7 +1016,7 @@ index 6672529..61ae8d1 100644
  	removeInputListener(listener: TuiInputListener): void;
  	onTerminalColorSchemeChange(listener: (scheme: TerminalColorScheme) => void): () => void;
  	setTerminalColorSchemeNotifications(enabled: boolean): void;
-@@ -637,6 +639,42 @@ export abstract class TuiBase extends Container implements TUI {
+@@ -635,6 +637,42 @@ export abstract class TuiBase extends Container implements TUI {
  	get hasOverlayEntries(): boolean {
  		return this.overlayStack.length > 0;
  	}
@@ -1017,7 +1059,7 @@ index 6672529..61ae8d1 100644
  	private overlayFocusRestore: OverlayFocusRestoreState = { status: "inactive" };
  
  	constructor(terminal: Terminal, showHardwareCursor?: boolean, logDirectory?: string) {
-@@ -1141,6 +1179,7 @@ export abstract class TuiBase extends Container implements TUI {
+@@ -1139,6 +1177,7 @@ export abstract class TuiBase extends Container implements TUI {
  	}
  
  	renderNow(force = false): void {
@@ -1025,7 +1067,7 @@ index 6672529..61ae8d1 100644
  		if (force) this.resetRenderState();
  		this.contentChanged = true;
  		this.renderRequested = false;
-@@ -1150,6 +1189,7 @@ export abstract class TuiBase extends Container implements TUI {
+@@ -1148,6 +1187,7 @@ export abstract class TuiBase extends Container implements TUI {
  	}
  
  	requestRender(force = false): void {
@@ -1033,13 +1075,3 @@ index 6672529..61ae8d1 100644
  		if (force) {
  			this.resetRenderState();
  			this.requestImmediateRender();
-@@ -1184,8 +1224,7 @@ export abstract class TuiBase extends Container implements TUI {
- 		});
- 	}
- 
--	private cancelRenderTimer(): void {
--		if (!this.renderTimer) return;
-+	private cancelRenderTimer(): void {		if (!this.renderTimer) return;
- 		clearTimeout(this.renderTimer);
- 		this.renderTimer = undefined;
- 	}

@@ -8,16 +8,16 @@
 
 buildNpmPackage rec {
   pname = "pi-remote";
-  version = "0.2.0-unstable-2026-11-14";
+  version = "0.2.0-unstable-2026-12-12";
 
   src = fetchgit {
     url = "https://gitea.va.reichard.io/evan/pi-remote.git";
-    rev = "2ff4198b4bd2b075ae0702db908d0185d6393862";
-    hash = "sha256-/V+96KzDkmlTp2WW5DPDFf8M+DcSAJCQnFCRfKfOaj4=";
+    rev = "7bba5185312be90beb28947690c68ba03ed490f3";
+    hash = "sha256-sNjrhT2zg9PNkBWE9Gv68RCRkpeqT/SuaeDQZl/LAJg=";
   };
 
   nodejs = nodejs_22;
-  npmDepsHash = "sha256-CuBmQMnUSa+OFo9Ql+TvBa0uhfs9mQlOJpkPsleWhtU=";
+  npmDepsHash = "sha256-kc2b/FGvM5C0QZd32plbiJ75WJnR7oFSY4T+8H1l0HI=";
   npmFlags = [ "--legacy-peer-deps" ];
   nativeBuildInputs = [ makeWrapper ];
 
