@@ -61,6 +61,7 @@ in
       };
       rke2 = {
         enable = true;
+        calicoMarkMask = "0xff00ff00";
         openFirewall = false;
         disable = [ "rke2-ingress-nginx" ];
       };

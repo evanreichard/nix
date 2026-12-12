@@ -15,6 +15,12 @@ in
     enable = lib.mkEnableOption "Enable RKE2";
     disable = mkOpt (listOf str) [ ] "Disable services";
     openFirewall = mkBoolOpt false "Open firewall";
+    calicoMarkMask = mkOpt (nullOr str) null ''
+      Override Canal's Felix packet-mark mask through its HelmChartConfig.
+      Set to 0xff00ff00 on affected Tailscale hosts to leave bits 16–23 unused;
+      overlapping marks can route pod replies away from the tailnet.
+      Null preserves the upstream chart defaults.
+    '';
   };
 
   config = mkIf cfg.enable {
@@ -29,9 +35,19 @@ in
       disable = cfg.disable;
     };
 
-    # NOTE: Tailscale & K8s Calico conflict due to FWMask. You need to update the DaemonSet Env with:
-    #   - name: FELIX_IPTABLESMARKMASK
-    #     value: "0xff00ff00"
+    services.rke2.manifests.rke2-canal-config = mkIf (cfg.calicoMarkMask != null) {
+      content = {
+        apiVersion = "helm.cattle.io/v1";
+        kind = "HelmChartConfig";
+        metadata = {
+          name = "rke2-canal";
+          namespace = "kube-system";
+        };
+        spec.valuesContent = builtins.toJSON {
+          calico.felixIptablesMarkMask = cfg.calicoMarkMask;
+        };
+      };
+    };
 
     networking.firewall.allowedTCPPorts = mkIf cfg.openFirewall [
       # RKE2 Ports - https://docs.rke2.io/install/requirements#networking
