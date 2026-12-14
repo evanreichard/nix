@@ -10,9 +10,17 @@ in
     enable = lib.mkEnableOption "Disko Configuration";
     diskPath = mkOpt types.str null "Device path for the main disk";
     swapSize = mkOpt types.str "32G" "Size of the swap partition";
+    swapFileSize = mkOpt (types.nullOr types.ints.positive) null "Size of /swapfile in MiB; null uses the swap partition";
   };
 
   config = mkIf cfg.enable {
+    swapDevices = lib.mkIf (cfg.swapFileSize != null) [
+      {
+        device = "/swapfile";
+        size = cfg.swapFileSize;
+      }
+    ];
+
     disko.devices = {
       disk = {
         main = {
@@ -36,20 +44,21 @@ in
                   mountpoint = "/boot";
                 };
               };
-              swap = {
-                size = cfg.swapSize;
-                content = {
-                  type = "swap";
-                  discardPolicy = "both";
-                  resumeDevice = true;
-                };
-              };
               root = {
                 name = "root";
                 size = "100%";
                 content = {
                   type = "lvm_pv";
                   vg = "pool";
+                };
+              };
+            } // lib.optionalAttrs (cfg.swapFileSize == null) {
+              swap = {
+                size = cfg.swapSize;
+                content = {
+                  type = "swap";
+                  discardPolicy = "both";
+                  resumeDevice = true;
                 };
               };
             };

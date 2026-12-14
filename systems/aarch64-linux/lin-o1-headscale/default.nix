@@ -26,6 +26,16 @@ in
   # Legacy Partion Name
   fileSystems."/boot".device = lib.mkForce "/dev/disk/by-partlabel/disk-main-ESP";
 
+  # Reclaimed Swap - Preserve the existing boundaries while adding the former swap partition to the root volume group.
+  disko.devices.disk.main.content.partitions.swap = {
+    size = "32G";
+    type = "8E00";
+    content = {
+      type = "lvm_pv";
+      vg = "pool";
+    };
+  };
+
   reichard = {
     nix = enabled;
 
@@ -33,6 +43,7 @@ in
       disk = {
         enable = true;
         diskPath = "/dev/sda";
+        swapFileSize = 2048;
       };
       networking = enabled;
     };
@@ -58,12 +69,15 @@ in
     };
   };
 
-  services.headscale.settings = {
-    server_url = "https://headscale.reichard.io";
-    dns = {
-      base_domain = "ts.reichard.dev";
-      nameservers = {
-        global = [ "10.0.20.20" ];
+  services.headscale = {
+    package = pkgs.reichard.headscale;
+    settings = {
+      server_url = "https://headscale.reichard.io";
+      dns = {
+        base_domain = "ts.reichard.dev";
+        nameservers = {
+          global = [ "10.0.20.20" ];
+        };
       };
     };
   };
