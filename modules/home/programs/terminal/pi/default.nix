@@ -105,7 +105,7 @@ let
 
   piUsageModes = {
     fast = [
-      (route "synthetic" "hf:deepseek-ai/DeepSeek-V4.1-Flash-1017" "high" (reserve {
+      (route "synthetic" "hf:deepseek-ai/DeepSeek-V4.1-Flash-1214" "high" (reserve {
         rolling = null;
       }))
       (route "openai-codex" "gpt-6-luna" "high" (reserve {
@@ -123,7 +123,7 @@ let
         rolling = null;
         weekly = null;
       }))
-      (route "synthetic" "hf:deepseek-ai/DeepSeek-V4.1-Flash-1017" "high" (reserve {
+      (route "synthetic" "hf:deepseek-ai/DeepSeek-V4.1-Flash-1214" "high" (reserve {
         rolling = null;
       }))
       (route "zai" "glm-5.3" "medium" (reserve {
