@@ -25,7 +25,7 @@ def response(prompt=512, output=384):
 
 class MeasurementTests(unittest.TestCase):
     def test_score_is_weighted_seconds_and_preserves_vllm_proxy_label(self):
-        for backend in ("llama-cpp", "vllm"):
+        for backend in ("llama-cpp", "ninfer", "vllm"):
             result = bench.measure(response(), backend, 512, 384, 2)
             self.assertEqual(result["score_seconds"], 5)
             self.assertEqual(result["prefill_tokens_per_second"], 512)
@@ -61,6 +61,7 @@ class RunnerTests(unittest.TestCase):
         self.corrupt = None
         self.context = 2048
         self.allocated = None
+        self.props_allocated = None
         self.slots = 1
         test = self
 
@@ -76,7 +77,7 @@ class RunnerTests(unittest.TestCase):
                         event["data"].pop("memory")
                     self.send(event, sse=True)
                 elif self.path == "/props":
-                    self.send({"default_generation_settings": {"n_ctx": test.context}, "total_slots": test.slots})
+                    self.send({"default_generation_settings": {"n_ctx": test.props_allocated or test.context}, "total_slots": test.slots})
                 else:
                     self.send({"data": [{"id": "bench", "max_model_len": test.context}]})
 
@@ -145,6 +146,16 @@ class RunnerTests(unittest.TestCase):
         scored = [body for path, body in self.requests if path.endswith("completions") and body["max_tokens"] == 384]
         self.assertEqual(len({body["cache_salt"] for body in scored}), 2)
         self.assertTrue(all(body["min_tokens"] == 384 for body in scored))
+
+    def test_ninfer_cli_counts_tokens_disables_cache_and_trusts_props_capacity(self):
+        # NInfer serves no llama.cpp-router load event, so its allocation fact is /props alone;
+        # the missing SSE memory field that fails llama-cpp must not fail this backend.
+        self.corrupt = "missing_allocation"
+        self.check_runner("ninfer")
+        scored = [body for path, body in self.requests if path.endswith("completions") and body["max_tokens"] == 384]
+        self.assertTrue(all(body["cache_prompt"] is False and body["ignore_eos"] for body in scored))
+        evidence = json.loads((self.output / "server.json").read_text())["allocation_evidence"]
+        self.assertEqual(evidence["default_generation_settings"]["n_ctx"], self.context)
 
     def check_runner(self, backend):
         with contextlib.redirect_stdout(io.StringIO()) as output:
@@ -272,6 +283,16 @@ class RunnerTests(unittest.TestCase):
                 argv = self.argv[:-1] + [str(Path(self.temp.name) / failure)]
                 with self.assertRaises(bench.BenchmarkError):
                     bench.main(argv)
+        self.assertFalse(any(path.endswith("completions") for path, _ in self.requests))
+
+    def test_ninfer_rejects_capped_allocation_and_multiple_slots(self):
+        for failure in ("capped", "multiple_slots"):
+            with self.subTest(failure=failure):
+                self.props_allocated = 4096 if failure == "capped" else None
+                self.slots = 2 if failure == "multiple_slots" else 1
+                argv = self.argv[:-1] + [str(Path(self.temp.name) / f"ninfer-{failure}")]
+                with self.assertRaises(bench.BenchmarkError):
+                    bench.main(argv + ["--backend", "ninfer"])
         self.assertFalse(any(path.endswith("completions") for path, _ in self.requests))
 
     def test_allocation_mismatch_fails_before_generation(self):

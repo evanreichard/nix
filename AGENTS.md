@@ -111,6 +111,7 @@ Custom package derivations, auto-discovered by Snowfall Lib and available as `pk
 - `ik-llama-cpp/` — ik_llama.cpp fork, CUDA + Vulkan, CUDA arches pinned per GPU
 - `llama-cpp/` — LLaMA C++ inference engine
 - `llama-swap/` — Go: LLM model swap proxy (UI split into `ui.nix`)
+- `ninfer/` — NInfer-3090 CUDA inference engine (sm_86 fork of `iamwavecut/ninfer-all`); one multicall binary for `ninfer-serve` and the CLI. Merges only the CUDA components it links, so it does not pull `cudaPackages.cudatoolkit`'s full component set
 - `nunc/` — Swift: macOS floating clock overlay
 - `omp/` — prebuilt binary repack of the oh-my-pi agent CLI
 - `omniwm/` — macOS tiling window manager; repackages the signed upstream release

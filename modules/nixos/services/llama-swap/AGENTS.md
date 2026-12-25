@@ -88,6 +88,50 @@ For text probes with `reasoning_effort = none` and no tools, Maya's chat `/token
 excludes the answer prefix `<|message_model|><|content_text|>` appended by `Service.prepare`.
 Tokenize that prefix separately and add its count before comparing against actual prompt usage.
 
+## Mistral 5 Nano (NInfer-3090)
+
+`mistral-5-nano-95b-a7b-cuda0` serves the Unbound fine-tune of
+`mistralai/NemoChonk-Nano-95B-A7B-Preview` (95B total / 7B active, 28 routed MoE layers x 512
+experts top-10) on the `packages/ninfer` build of the `schlambos/ninfer-nemochonk-3090` fork.
+One pre-converted 57.8 GiB v4 `.ninfer` file lives at `/mnt/ssd/NInfer/`;
+`packages/ninfer/download-mistral-5-nano.sh` pins its SHA-256. Weight bits: MXFP4 routed experts,
+6-bit dense/shared/latent/attention projections (`--dense-bits mixed`), 6-bit output head
+(`--lm-head-q6`) and FP8 KV - about 5.1 bpw average, and FP8 is also the KV format the fork's
+host-pinning estimate assumes.
+
+Host RAM, not VRAM, bounds this profile. The fork's validated 32 GB host config pins 26,500 MiB of
+experts with `--expert-fxs`, which keeps the VRAM and host expert tiers disjoint so no expert is
+SSD-only at startup, plus a prefix checkpoint store. This machine keeps 26,500 + 4,096 MiB:
+strata-host already holds 41 GiB of the 94 GiB, so the fork's 48,000 MiB "64 GB host" figure does
+not fit, and `--expert-cache-adaptive` requires `--max-concurrency 1` without `--spec mtp` or
+`--tensor-parallel`, leaving the profile single-slot with no drafting.
+
+Reasoning is always on: the template accepts `low`, `high` (default) and `max`, and the engine maps
+every other requested effort to the nearest accepted one, so `none`/`off` arrives as `low`. A
+reasoning block can appear even at `low`. `--vision` stays off, so the profile is text-only for
+agents even though the Unbound artifact carries the vision tower.
+
+Startup reads the 26 GiB of body weights in about 72 s (372 MiB/s from `/mnt/ssd`) and serves
+ready roughly 2.5 min after launch, inside the 500 s global health-check timeout.
+
+Measured on this host (3090 on PCIe 3.0 x4, Ryzen 5 5600X) with `--no-prefix-reuse`, a single-slot
+server, 384 output tokens, `reasoning_effort=low` and zero cached prefix tokens:
+
+| Prompt tokens | Prefill tok/s | Decode tok/s |
+|---:|---:|---:|
+| 2,069 | 268 | 57 |
+| 8,205 | 775-995 | 67-73 |
+| 63,991 | 2,883 | 56 |
+| 499,984 | 2,536 | 40 |
+
+The first requests pay FXS swap-in, which is why the 2K/8K screens trail the deep rates. Prefill
+matches the fork's ~2,900 tok/s at 64K; decode runs below its claimed 96 tok/s because the 3090
+here has four PCIe lanes instead of the author's PCIe 4.0 x16, and the server logs `expert
+delivery: batched copies unavailable; using individual copies`. Cold-prefix scoring requires
+`--no-prefix-reuse`, which the engine refuses beside `--host-cache-mib`; the deployed profile
+keeps prefix reuse on with the 4 GiB host cache, so `bench.py` needs a `--no-prefix-reuse`,
+no-`--host-cache-mib` server to score this model.
+
 ## Qwen4-35B-A3B (llama.cpp, Unsloth)
 
 Both VL profiles share the original UD-Q4_K_XL shards under

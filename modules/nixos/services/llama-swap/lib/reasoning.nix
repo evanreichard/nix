@@ -131,6 +131,21 @@ in
     };
   };
 
+  # Mistral 5's chat template accepts low, high (default) and max, and the engine maps any other
+  # requested effort onto the nearest accepted one, so none/off arrives as low. The model emits a
+  # reasoning block even at low effort, which is why the mode is always rather than hybrid.
+  mistral5Ninfer = {
+    mode = "always";
+    defaults.level = "high";
+    controls.level = requestControl "reasoning_effort" // {
+      values = [
+        "low"
+        "high"
+        "max"
+      ];
+    };
+  };
+
   museGlimmerLlamaCpp = {
     mode = "always";
     defaults.level = "high";

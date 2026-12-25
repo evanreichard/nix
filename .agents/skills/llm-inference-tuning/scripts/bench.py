@@ -13,6 +13,11 @@ import sys
 import time
 import uuid
 
+# Backends that speak llama.cpp's server protocol: exact `timings`, a `cache_prompt` switch, and
+# `/apply-template` + `/tokenize` for token counting. NInfer serves all three, but has no
+# llama.cpp-router `/models/sse` allocation event, so only its capacity fact comes from `/props`.
+LLAMA_CPP_API_BACKENDS = ("llama-cpp", "ninfer")
+
 
 class BenchmarkError(Exception):
     pass
@@ -102,7 +107,7 @@ def measure(response, backend, expected_prompt, output_tokens, weight):
     cached = details.get("cached_tokens", timings.get("cache_n"))
     if number(cached, "cached prompt tokens") != 0:
         raise BenchmarkError(f"Cold-prefix run reused {cached} tokens; not scored")
-    if backend == "llama-cpp":
+    if backend in LLAMA_CPP_API_BACKENDS:
         if number(timings.get("prompt_n"), "timings.prompt_n", 1) != prompt:
             raise BenchmarkError("Not all prompt tokens were freshly processed; not scored")
         if number(timings.get("predicted_n"), "timings.predicted_n", 1) != output:
@@ -133,7 +138,7 @@ def payload(args, content, tokens):
     body = {"model": args.model, "messages": [{"role": "user", "content": content}],
             "max_tokens": tokens, "temperature": 0, "top_p": 0.95, "top_k": 20, "min_p": 0.0,
             "stream": False, "ignore_eos": True, **args.extra_json}
-    if args.backend == "llama-cpp":
+    if args.backend in LLAMA_CPP_API_BACKENDS:
         body["cache_prompt"] = False
     else:
         body.update(cache_salt=uuid.uuid4().hex, min_tokens=tokens)
@@ -142,7 +147,7 @@ def payload(args, content, tokens):
 
 def token_count(endpoint, args, content):
     body = payload(args, content, args.tokens)
-    if args.backend == "llama-cpp":
+    if args.backend in LLAMA_CPP_API_BACKENDS:
         rendered = endpoint.request("/apply-template", body)
         result = endpoint.request("/tokenize", {"content": rendered["prompt"], "add_special": True})
     else:
@@ -219,15 +224,21 @@ def projected_seconds(measurement, target_tokens):
 
 
 def verify_context(endpoint, args):
-    if args.backend == "llama-cpp":
+    if args.backend in LLAMA_CPP_API_BACKENDS:
         metadata = endpoint.request("/props")
-        event, actual = loaded_context(endpoint)
-        metadata["allocation_evidence"] = event
         if number(metadata.get("total_slots"), "server slot count", 1) != 1:
             raise BenchmarkError("Benchmark requires a standalone, single-slot server")
         capacity = number(metadata.get("default_generation_settings", {}).get("n_ctx"), "slot capacity", 1)
         if capacity != args.context:
             raise BenchmarkError(f"Slot capacity {capacity} differs from intended context {args.context}")
+        if args.backend == "llama-cpp":
+            event, actual = loaded_context(endpoint)
+            metadata["allocation_evidence"] = event
+        else:
+            # NInfer reports the allocation as the slot capacity it will serve; it publishes no
+            # router load event to cross-check against.
+            metadata["allocation_evidence"] = {"default_generation_settings": metadata["default_generation_settings"]}
+            actual = capacity
     else:
         metadata = endpoint.request("/v1/models")
         model = next((item for item in metadata.get("data", []) if item.get("id") == args.model), {})
@@ -239,7 +250,7 @@ def verify_context(endpoint, args):
 
 def arguments(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--backend", choices=["llama-cpp", "vllm"], default="llama-cpp")
+    parser.add_argument("--backend", choices=["llama-cpp", "ninfer", "vllm"], default="llama-cpp")
     parser.add_argument("--host", default=os.environ.get("INFER_HOST", ""), help="SSH host; requests run against its loopback endpoint")
     parser.add_argument("--port", type=int, default=int(os.environ.get("INFER_PORT", "8082")))
     parser.add_argument("--model", default="bench")
