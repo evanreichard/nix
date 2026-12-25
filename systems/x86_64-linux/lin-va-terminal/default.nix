@@ -38,6 +38,7 @@ in
     services = {
       mounts.enableMedia = true;
       avahi = enabled;
+      clamav = enabled;
       mosh = enabled;
       openssh = enabled;
       tailscale = enabled;
