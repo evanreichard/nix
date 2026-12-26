@@ -146,6 +146,20 @@ in
     };
   };
 
+  museGlimmer15Ninfer = {
+    mode = "hybrid";
+    defaults.level = "xhigh";
+    controls.level = requestControl "reasoning_effort" // {
+      values = [
+        "none"
+        "low"
+        "medium"
+        "high"
+        "xhigh"
+      ];
+    };
+  };
+
   museGlimmerLlamaCpp = {
     mode = "always";
     defaults.level = "high";

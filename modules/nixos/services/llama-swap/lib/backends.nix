@@ -14,6 +14,7 @@ rec {
   ik-llama-cpp = pkgs.reichard.ik-llama-cpp;
   maya = pkgs.reichard.maya;
   ninfer = pkgs.reichard.ninfer;
+  ninfer-glimmer = pkgs.reichard.ninfer-glimmer;
   stable-diffusion-cpp = pkgs.reichard.stable-diffusion-cpp.override {
     cudaSupport = true;
   };

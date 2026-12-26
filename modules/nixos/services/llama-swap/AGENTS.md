@@ -132,6 +132,37 @@ delivery: batched copies unavailable; using individual copies`. Cold-prefix scor
 keeps prefix reuse on with the 4 GiB host cache, so `bench.py` needs a `--no-prefix-reuse`,
 no-`--host-cache-mib` server to score this model.
 
+## Muse Glimmer 1.5 (Upstream NInfer)
+
+Use `packages/ninfer-glimmer`, not the Mistral-3090 fork: that fork lacks the Glimmer backend
+and misidentifies its artifact as Qwen3.5. The WaveCut v4 conversion preserves Meta's official
+NVFP4 weight codes and includes DFlash2 and vision; `packages/ninfer-glimmer/download-model.sh`
+pins revision and SHA-256. Ampere runs these weights as W4A16, not native FP4 arithmetic.
+NVFP4 KV is a separate lossy quantization. Vision remains off and is not advertised to agents.
+
+Upstream `7f427ed587b0` on this 3090, 524,288 allocated context, DFlash2 depth 7, lookup off,
+low effort, 384 generated tokens and zero reused prefix tokens:
+
+| Actual Prompt | Cold Prefill | Generation | Minimum Sampled Free VRAM |
+|---:|---:|---:|---:|
+| 63,969 | 1,078 tok/s | 49.9 tok/s | 1,647 MiB |
+| 499,951 | 652 tok/s (767 s) | 14.9 tok/s | 1,655 MiB |
+
+The user accepted the deep generation rate below the tuning skill's 20 tok/s floor and the
+900-second request budget. A 600-second attempt timed out in prefill around 424K processed
+positions; short-depth linear projections substantially underestimate deep latency. Omp consumes
+`streamIdleTimeoutMs = 900000`; Pi 1.10 ignores that per-model compat field and instead needs
+`httpIdleTimeoutMs = 900000` in its mutable `~/.pi/agent/settings.json` for long silent prefill.
+No global Pi timeout was changed by this profile. The repeated database-record
+workload's single audit marker was returned at 500K; this is not representative-code or broad
+retrieval validation. No matched no-draft baseline or sampling-quality comparison was run.
+
+Benchmarks used `--no-prefix-reuse`. The deployed command keeps a 4 GiB host checkpoint cache
+for agent continuations and starts in about 24 s, leaving 1.45 GiB free at startup. That exact
+command passed request-level efforts none/low/medium/high/xhigh, a strict tool-call/result
+roundtrip, and strict JSON schema. It defaults to Meta's xhigh effort; measured speeds above
+used low. The old 1.0 llama.cpp profiles are retained rather than silently repointed at 1.5.
+
 ## Qwen4-35B-A3B (llama.cpp, Unsloth)
 
 Both VL profiles share the original UD-Q4_K_XL shards under
