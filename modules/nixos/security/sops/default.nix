@@ -21,6 +21,8 @@ in
   config = mkIf cfg.enable {
     sops = {
       defaultSopsFile = getFile cfg.defaultSopsFile;
+      # Activated by systemd because sysusers/userborn are disabled; the activation-script path is deprecated (26.11).
+      useSystemdActivation = true;
 
       age = {
         keyFile = "${user.home}/.config/sops/age/keys.txt";
