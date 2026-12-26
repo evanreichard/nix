@@ -51,6 +51,8 @@ endpoint, so the file cannot carry a placement suffix.
 
 Reasoning-capable models use `metadata.reasoning` profiles from `lib/reasoning.nix` as the client-neutral source of truth. Record only verified native modes, levels, defaults, and request controls; `location = "chat_template_kwargs"` denotes a nested template argument and `location = "request"` a top-level API field. Pi-specific level mapping belongs in `modules/home/programs/terminal/pi/lib.nix`.
 
+`config.nix` adds Aethera's `metadata.aethera` discovery envelope to every model, derived from `metadata.tags`, `macros.ctx`, `metadata.maxTokens`, and `metadata.reasoning`; do not hand-write the envelope per model. Tags map to capabilities (`vision` → `image-input`, `image-generation`, `image-edit`), so new capabilities belong in that mapping. Aethera only accepts native levels it can represent: always-on profiles cannot advertise `none`.
+
 Two pi behaviors constrain what a profile must declare. pi forwards an unmapped level verbatim (`thinkingLevelMap[level] ?? level`), so every pi level must resolve to a native one or a strict backend answers 400; pi's `lib.nix` fills the gaps with the nearest native level. Separately, pi's default `openai` thinking format can only disable reasoning via a `thinkingLevelMap.off` string, so a profile whose `enabled` control is a top-level `enable_thinking` field gets `compat.thinkingFormat = "qwen"` instead — otherwise switching thinking off silently changes nothing.
 
 ## Inkling 2 Mini (Maya)

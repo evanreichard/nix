@@ -22,12 +22,12 @@ let
 in
 {
   inkling2Maya = {
-    # Effort Zero - Even none can emit reasoning, particularly before a tool call.
+    # Effort Zero - Even none can emit reasoning, particularly before a tool call, so there is
+    # no Off switch and none is not advertised as a Pi-representable effort level.
     mode = "always";
     defaults.level = "high";
     controls.level = requestControl "reasoning_effort" // {
       values = [
-        "none"
         "minimal"
         "low"
         "medium"
