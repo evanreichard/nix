@@ -23,13 +23,13 @@ let
 in
 (buildGo127Module.override { inherit go; }) (finalAttrs: {
   pname = "llama-swap";
-  version = "266";
+  version = "286";
 
   src = fetchFromGitHub {
     owner = "mostlygeek";
     repo = "llama-swap";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-qyLb0UcAdv7BnBCiHtoQL4HOCBPbZHqAD7u5vLXhJYs=";
+    hash = "sha256-g0eGQbeaNOCK0dzQn1xCaUDMHKlTPVdbGieL9QWt7So=";
     # populate values that require us to use git. By doing this in postFetch we
     # can delete .git afterwards and maintain better reproducibility of the src.
     leaveDotGit = true;
@@ -42,7 +42,7 @@ in
     '';
   };
 
-  vendorHash = "sha256-nauMUxfDugvYnA74eVm8jaUt+l1V7gNvL89f6l2Ls8w=";
+  vendorHash = "sha256-ESaG4DYGGlK+tPM9qHMcDSI0TLkg+DdMC6E8ik0jxIw=";
 
   # UI embed is build-tag gated since v244: without `embed_ui`, embed_notag.go
   # compiles in an empty FS and /ui/ serves 404.
@@ -50,7 +50,7 @@ in
 
   passthru.ui = callPackage ./ui.nix { llama-swap = finalAttrs.finalPackage; };
   passthru.goSource = go.src;
-  passthru.npmDepsHash = "sha256-lmhRJ8275PIQ+7vHdr9aZ31lYeXUkXrWnlvuwOadjRQ=";
+  passthru.npmDepsHash = "sha256-0D8njxxPXK+sa+cJfEMHQ9UrF6coflHYIlMZpQ5nudI=";
 
   nativeBuildInputs = [
     versionCheckHook
