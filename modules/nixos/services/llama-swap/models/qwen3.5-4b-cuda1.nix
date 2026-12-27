@@ -22,6 +22,8 @@
     tags = [
       "text-generation"
       "coding"
+      "reasoning"
     ];
+    reasoning = reasoning.qwen35;
   };
 }

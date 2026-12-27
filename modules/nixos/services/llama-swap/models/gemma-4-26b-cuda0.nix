@@ -33,6 +33,8 @@
     tags = [
       "text-generation"
       "vision"
+      "reasoning"
     ];
+    reasoning = reasoning.gemma4;
   };
 }

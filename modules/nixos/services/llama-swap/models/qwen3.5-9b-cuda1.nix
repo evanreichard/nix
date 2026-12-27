@@ -29,6 +29,8 @@
       "text-generation"
       "coding"
       "vision"
+      "reasoning"
     ];
+    reasoning = reasoning.qwen35;
   };
 }

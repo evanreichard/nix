@@ -49,7 +49,7 @@ endpoint, so the file cannot carry a placement suffix.
 
 ## Reasoning Metadata
 
-Reasoning-capable models use `metadata.reasoning` profiles from `lib/reasoning.nix` as the client-neutral source of truth. Record only verified native modes, levels, defaults, and request controls; `location = "chat_template_kwargs"` denotes a nested template argument and `location = "request"` a top-level API field. Pi-specific level mapping belongs in `modules/home/programs/terminal/pi/lib.nix`.
+Reasoning-capable models use `metadata.reasoning` profiles from `lib/reasoning.nix` as the client-neutral source of truth. Record only verified native modes, levels, defaults, and request controls; `location = "chat_template_kwargs"` denotes a nested template argument and `location = "request"` a top-level API field. Models with only an on/off switch declare `controls.enabled` without `controls.level`; clients represent that as an off/enabled toggle. Pi-specific level mapping belongs in `modules/home/programs/terminal/pi/lib.nix`.
 
 `config.nix` adds Aethera's `metadata.aethera` discovery envelope to every model, derived from `metadata.tags`, `macros.ctx`, `metadata.maxTokens`, and `metadata.reasoning`; do not hand-write the envelope per model. Tags map to capabilities (`vision` → `image-input`, `image-generation`, `image-edit`), so new capabilities belong in that mapping. Aethera only accepts native levels it can represent: always-on profiles cannot advertise `none`.
 

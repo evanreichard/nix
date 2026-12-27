@@ -16,6 +16,10 @@
       -dev CUDA0
   '';
   metadata = {
-    tags = [ "text-generation" ];
+    tags = [
+      "text-generation"
+      "reasoning"
+    ];
+    reasoning = reasoning.gptOss;
   };
 }

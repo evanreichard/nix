@@ -21,6 +21,33 @@ let
   };
 in
 {
+  # Gemma 4's GGUF template defaults enable_thinking to false and exposes only a boolean toggle.
+  gemma4 = {
+    mode = "hybrid";
+    defaults.enabled = false;
+    controls.enabled = chatTemplateControl "enable_thinking";
+  };
+
+  # Unsloth's small Qwen3.5 GGUF templates default to non-thinking and expose only enable_thinking.
+  qwen35 = {
+    mode = "hybrid";
+    defaults.enabled = false;
+    controls.enabled = chatTemplateControl "enable_thinking";
+  };
+
+  # GPT-OSS has no Off state; the Harmony template accepts low, medium and high and defaults to medium.
+  gptOss = {
+    mode = "always";
+    defaults.level = "medium";
+    controls.level = requestControl "reasoning_effort" // {
+      values = [
+        "low"
+        "medium"
+        "high"
+      ];
+    };
+  };
+
   inkling2Maya = {
     # Effort Zero - Even none can emit reasoning, particularly before a tool call, so there is
     # no Off switch and none is not advertised as a Pi-representable effort level.
