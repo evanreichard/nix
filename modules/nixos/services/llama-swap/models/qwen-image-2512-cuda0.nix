@@ -8,6 +8,7 @@
   cmd = ''
     ${backends.stable-diffusion-cpp}/bin/sd-server \
       --listen-port ''${PORT} \
+      --cors-origins https://llm-api.va.reichard.dev \
       --diffusion-fa \
       --vae-tiling \
       --diffusion-model /mnt/ssd/StableDiffusion/QwenImage/qwen-image-2512-Q5_K_M.gguf \

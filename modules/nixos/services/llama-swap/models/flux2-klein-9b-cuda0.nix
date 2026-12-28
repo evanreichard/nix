@@ -8,6 +8,7 @@
   cmd = ''
     ${backends.stable-diffusion-cpp}/bin/sd-server \
       --listen-port ''${PORT} \
+      --cors-origins https://llm-api.va.reichard.dev \
       --diffusion-fa \
       --vae-tiling \
       --diffusion-model /mnt/ssd/StableDiffusion/Flux2Klein/flux-2-klein-9b-Q8_0.gguf \

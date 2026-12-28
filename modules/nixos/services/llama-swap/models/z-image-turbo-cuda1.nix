@@ -8,6 +8,7 @@
   cmd = ''
     ${backends.stable-diffusion-cpp}/bin/sd-server \
       --listen-port ''${PORT} \
+      --cors-origins https://llm-api.va.reichard.dev \
       --diffusion-fa \
       --diffusion-model /mnt/ssd/StableDiffusion/ZImageTurbo/z-image-turbo-Q8_0.gguf \
       --vae /mnt/ssd/StableDiffusion/ZImageTurbo/ae.safetensors \

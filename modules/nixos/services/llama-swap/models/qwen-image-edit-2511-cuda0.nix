@@ -8,6 +8,7 @@
   cmd = ''
     ${backends.stable-diffusion-cpp}/bin/sd-server \
       --listen-port ''${PORT} \
+      --cors-origins https://llm-api.va.reichard.dev \
       --diffusion-fa \
       --vae-tiling \
       --model-args qwen_image_zero_cond_t=true \
