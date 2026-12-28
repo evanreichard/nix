@@ -110,8 +110,12 @@ not fit, and `--expert-cache-adaptive` requires `--max-concurrency 1` without `-
 
 Reasoning is always on: the template accepts `low`, `high` (default) and `max`, and the engine maps
 every other requested effort to the nearest accepted one, so `none`/`off` arrives as `low`. A
-reasoning block can appear even at `low`. `--vision` stays off, so the profile is text-only for
-agents even though the Unbound artifact carries the vision tower.
+reasoning block can appear even at `low`. The text-only profile keeps `--vision` off even though the
+Unbound artifact carries the vision tower. `mistral-5-nano-95b-a7b-vl-cuda0` enables
+`--vision --vision-residency resident` and raises context to the 1,048,576 model maximum. Its
+memory plan on this host: weights 3.22 GiB, expert cache 10.9 GiB, pinned host weights 25.9 GiB,
+state 5.39 GiB, workspace 4.55 GiB, runtime 20.8 GiB, leaving 473 MiB free. Red/blue 512x512 image
+checks passed at low effort (406 prompt tokens, 8.3 s and 9.0 s); startup took 2m14s.
 
 Startup reads the 26 GiB of body weights in about 72 s (372 MiB/s from `/mnt/ssd`) and serves
 ready roughly 2.5 min after launch, inside the 500 s global health-check timeout.
@@ -140,7 +144,13 @@ Use `packages/ninfer-glimmer`, not the Mistral-3090 fork: that fork lacks the Gl
 and misidentifies its artifact as Qwen3.5. The WaveCut v4 conversion preserves Meta's official
 NVFP4 weight codes and includes DFlash2 and vision; `packages/ninfer-glimmer/download-model.sh`
 pins revision and SHA-256. Ampere runs these weights as W4A16, not native FP4 arithmetic.
-NVFP4 KV is a separate lossy quantization. Vision remains off and is not advertised to agents.
+NVFP4 KV is a separate lossy quantization. The text-only `muse-glimmer-1.5-30b-cuda0` keeps
+`--vision` off. `muse-glimmer-1.5-30b-vl-cuda0` enables `--vision --vision-residency overlay` and
+raises context to 1,030,144. Its memory plan: weights 16.3 GiB, state 3.75 GiB, workspace 2.57 GiB,
+runtime 6.33 GiB, 341 MiB free, with the 1510 MiB tower pinned in host RAM and streamed through a
+60 MiB window (1.67 GiB host pinned); 1,032,192 fails on image/drafter workspace. Red/blue 512x512
+image checks passed (532 prompt tokens, 1.1 s TTFT, 130 tok/s decode, 3/7 DFlash2 accepted);
+startup took 35.6 s.
 
 Upstream `7f427ed587b0` on this 3090, 524,288 allocated context, DFlash2 depth 7, lookup off,
 low effort, 384 generated tokens and zero reused prefix tokens:
