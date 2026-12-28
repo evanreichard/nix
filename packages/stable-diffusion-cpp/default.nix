@@ -4,6 +4,7 @@
 , cmake
 , ninja
 , pkg-config
+, git
 , autoAddDriverRunpath
 , config ? { }
 , cudaSupport ? (config.cudaSupport or false)
@@ -34,13 +35,13 @@ let
 in
 effectiveStdenv.mkDerivation (finalAttrs: {
   pname = "stable-diffusion-cpp";
-  version = "master-894-6dcb5bb";
+  version = "master-1352-400a530";
 
   src = fetchFromGitHub {
     owner = "leejet";
     repo = "stable-diffusion.cpp";
-    rev = "6dcb5bbd4278aa8f6d851f7515e87555f8e757b7";
-    hash = "sha256-JRmCzRBtnW0K4u0ovebk0APA/RBS0bcPF7MYlXaHSck=";
+    rev = "400a53052b71177602590abfb33f8a39829d7d0a";
+    hash = "sha256-2GNqq9XyLMcs4A6a91jsOhmdGTp46oHKlH/zhHBCd/A=";
     fetchSubmodules = true;
   };
 
@@ -48,6 +49,7 @@ effectiveStdenv.mkDerivation (finalAttrs: {
     cmake
     ninja
     pkg-config
+    git
   ]
   ++ optionals cudaSupport [
     (cudaPackages.cuda_nvcc)
@@ -60,6 +62,7 @@ effectiveStdenv.mkDerivation (finalAttrs: {
       [
         cuda_cccl
         cuda_cudart
+        cuda_nvml_dev
         libcublas
       ]
     ))
@@ -95,7 +98,7 @@ effectiveStdenv.mkDerivation (finalAttrs: {
     (cmakeBool "SD_METAL" metalSupport)
   ]
   ++ optionals cudaSupport [
-    (cmakeFeature "CMAKE_CUDA_ARCHITECTURES" cudaPackages.flags.cmakeCudaArchitecturesString)
+    (cmakeFeature "CMAKE_CUDA_ARCHITECTURES" "61;86") # GTX 1080 Ti / RTX 3090
   ]
   ++ optionals rocmSupport [
     (cmakeFeature "CMAKE_HIP_ARCHITECTURES" (builtins.concatStringsSep ";" rocmGpuTargets))
