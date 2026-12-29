@@ -371,7 +371,7 @@ in
             searxng.baseUrl = "https://search.va.reichard.dev";
           };
           webFetch.providerPriority = [
-            "camoufox"
+            "camoucat"
             "firefox"
             "http"
           ];

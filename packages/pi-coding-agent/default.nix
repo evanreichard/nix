@@ -79,7 +79,7 @@ buildNpmPackage rec {
     runHook postBuild
   '';
 
-  # Camoufox downloads an upstream browser binary that is not Nix-patched. LD_LIBRARY_PATH is Linux-only and
+  # Camoucat downloads an upstream browser binary that is not Nix-patched. LD_LIBRARY_PATH is Linux-only and
   # alsa-lib has no Darwin build, so the library prefix is omitted there.
   wrapArgs =
     [ "--prefix" "PATH" ":" (lib.makeBinPath [ nodejs_22 firefox geckodriver ]) ]
@@ -112,7 +112,7 @@ buildNpmPackage rec {
     EOF
       chmod +x $out/bin/pi
 
-      # Camoufox downloads an upstream browser binary that is not Nix-patched.
+      # Camoucat downloads an upstream browser binary that is not Nix-patched.
       wrapProgram $out/bin/pi ${lib.escapeShellArgs wrapArgs}
       runHook postInstall
   '';
