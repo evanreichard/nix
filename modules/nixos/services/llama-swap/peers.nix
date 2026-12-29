@@ -1,6 +1,7 @@
 { lib }:
 let
   registry = builtins.fromJSON (builtins.readFile ./providers/providers.json);
+  selection = import ./providers/selection.nix { inherit lib; };
 
   catalogueFor = provider:
     builtins.fromJSON (
@@ -10,12 +11,7 @@ let
     );
 
   selectedModels = provider:
-    let
-      models = (catalogueFor provider).data;
-    in
-    if provider ? modelIds
-    then builtins.filter (model: builtins.elem model.id provider.modelIds) models
-    else models;
+    builtins.filter (selection provider) (catalogueFor provider).data;
 
   toPeer = _: provider:
     let

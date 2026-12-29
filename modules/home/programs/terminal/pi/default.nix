@@ -13,6 +13,7 @@ let
     builtins.readFile ./../../../../nixos/services/llama-swap/providers/providers.json
   );
   providerRoot = ./../../../../nixos/services/llama-swap/providers;
+  providerSelection = import (providerRoot + "/selection.nix") { inherit lib; };
 
   cfg = config.${namespace}.programs.terminal.pi;
 
@@ -395,7 +396,7 @@ in
                 baseUrl = provider.baseUrl;
                 api = provider.api;
                 apiKey = config.sops.placeholder.${provider.sopsSecret};
-                filter = if provider ? modelIds then model: builtins.elem model.id provider.modelIds else _: true;
+                filter = providerSelection provider;
               })
               providerRegistry;
             generatedProviders = lib.mapAttrs
