@@ -92,7 +92,7 @@ Tokenize that prefix separately and add its count before comparing against actua
 
 ## Mistral 5 Nano (NInfer-3090)
 
-`mistral-5-nano-95b-a7b-cuda0` serves the Unbound fine-tune of
+`mistral-5-nano-95b-a7b-vl-cuda0` serves the Unbound fine-tune of
 `mistralai/NemoChonk-Nano-95B-A7B-Preview` (95B total / 7B active, 28 routed MoE layers x 512
 experts top-10) on the `packages/ninfer` build of the `schlambos/ninfer-nemochonk-3090` fork.
 One pre-converted 57.8 GiB v4 `.ninfer` file lives at `/mnt/ssd/NInfer/`;
@@ -110,9 +110,8 @@ not fit, and `--expert-cache-adaptive` requires `--max-concurrency 1` without `-
 
 Reasoning is always on: the template accepts `low`, `high` (default) and `max`, and the engine maps
 every other requested effort to the nearest accepted one, so `none`/`off` arrives as `low`. A
-reasoning block can appear even at `low`. The text-only profile keeps `--vision` off even though the
-Unbound artifact carries the vision tower. `mistral-5-nano-95b-a7b-vl-cuda0` enables
-`--vision --vision-residency resident` and raises context to the 1,048,576 model maximum. Its
+reasoning block can appear even at `low`. The profile enables `--vision --vision-residency resident`
+at the 1,048,576 context maximum. Its
 memory plan on this host: weights 3.22 GiB, expert cache 10.9 GiB, pinned host weights 25.9 GiB,
 state 5.39 GiB, workspace 4.55 GiB, runtime 20.8 GiB, leaving 473 MiB free. Red/blue 512x512 image
 checks passed at low effort (406 prompt tokens, 8.3 s and 9.0 s); startup took 2m14s.
@@ -173,7 +172,7 @@ Benchmarks used `--no-prefix-reuse`. The deployed command keeps a 4 GiB host che
 for agent continuations and starts in about 24 s, leaving 1.45 GiB free at startup. That exact
 command passed request-level efforts none/low/medium/high/xhigh, a strict tool-call/result
 roundtrip, and strict JSON schema. It defaults to Meta's xhigh effort; measured speeds above
-used low. The old 1.0 llama.cpp profiles are retained rather than silently repointed at 1.5.
+used low.
 
 ## Qwen4-35B-A3B (llama.cpp, Unsloth)
 
@@ -245,22 +244,6 @@ tokens, `reasoning_effort=off`, cold prefix: 947.7 prefill tok/s, 50.4 decode to
 772 MiB free after two image requests. Red/blue 512x512 center-square probes answered
 `red`/`blue` through the CPU encoder (`--mmproj-device none`), `/props` reports vision, and
 the loaded allocation read 524,288.
-
-## Qwen3.8-27B Uncensored (llama.cpp, JonathanColetti)
-
-The llama.cpp profiles use JonathanColetti's IQ4_XS GGUF for the RTX 3090 and
-huihui-ai's UD-Q5_K_XL GGUF for dual GPU use. Both retain the native embedded MTP head and
-require no runtime patch. With llama.cpp build 11361 and q8 K/V, the RTX 3090 IQ4_XS
-profile passes a 90%-filled context probe at 194,560 tokens; 196,608 fails during startup.
-The dual UD-Q5_K_XL profile uses `-ts 76,24`, passes a 90%-filled 200,704-token probe, and
-leaves 1.3 GiB free on the 1080 Ti and 2.5 GiB on the 3090 at startup. The Q4 IQ4_XS body
-can reach 262,144 on the dual cards, but using UD-Q5_K_XL gives the requested quality tradeoff.
-Both files are stored at `/mnt/ssd/Models/Qwen3.8/` with the other GGUFs.
-
-F16 K/V was checked on the 3090 IQ4 profile and only starts to 121,984 tokens, so both
-profiles keep q8 K/V. Both use embedded `draft-mtp` with `--spec-draft-n-max 3`; no Engram
-mode is exposed by this llama.cpp build, and ngram was not added because MTP is the
-model-native speculator and the profiles have no measured ngram benefit.
 
 ## stable-diffusion Configs
 

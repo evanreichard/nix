@@ -96,33 +96,8 @@ in
     };
   };
 
-  qwen38LlamaCpp = {
-    mode = "hybrid";
-    defaults = {
-      enabled = true;
-      level = "xhigh";
-      preserve = true;
-    };
-    controls = {
-      enabled = chatTemplateControl "enable_thinking";
-      level = chatTemplateControl "reasoning_effort" // {
-        values = [
-          "low"
-          "medium"
-          "xhigh"
-        ];
-      };
-      preserve = chatTemplateControl "preserve_thinking";
-      budgetTokens = requestBudgetControl "reasoning_budget_tokens" // {
-        unlimited = -1;
-      };
-    };
-  };
-
-  # Same Qwen3.8 chat template as the llama.cpp profile - enable_thinking, reasoning_effort
-  # ('xhigh' by default, and anything outside low/medium/xhigh raises inside the template)
-  # and preserve_thinking. No budget control: reasoning_budget_tokens is a llama.cpp server
-  # field, and this stack carries none of the Genesis patches that add thinking_token_budget.
+  # No budget control: reasoning_budget_tokens is a llama.cpp server field, and this stack
+  # carries none of the Genesis patches that add thinking_token_budget.
   qwen38Vllm = {
     mode = "hybrid";
     defaults = {
@@ -187,21 +162,4 @@ in
     };
   };
 
-  museGlimmerLlamaCpp = {
-    mode = "always";
-    defaults.level = "high";
-    controls = {
-      level = chatTemplateControl "reasoning_strength" // {
-        values = [
-          "low"
-          "medium"
-          "high"
-          "xhigh"
-        ];
-      };
-      budgetTokens = requestBudgetControl "reasoning_budget_tokens" // {
-        unlimited = -1;
-      };
-    };
-  };
 }
