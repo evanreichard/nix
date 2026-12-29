@@ -225,6 +225,27 @@ map off to none, avoiding conflicting template `enable_thinking`/effort argument
 Pin this host with `-dev CUDA0`. CUDA enumerates the 3090 first here, unlike nvidia-smi;
 `CUDA_VISIBLE_DEVICES=1` alone selects the 1080 Ti, not the 3090.
 
+## Qwen4 35B Uncensored (llama.cpp, hletrd)
+
+`qwen4-35b-uncensored-vl-cuda0` mirrors the base single-GPU Qwen4 command against
+`/mnt/ssd/Models/Qwen4-Uncensored/Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf` (35,173,707,424
+bytes, SHA-256 `2d14f6d780554dc64201d3877bae037aaff2c7d3e2df7c7563234da37b3b4bcd`,
+hletrd/Qwen4-35B-A3B-Uncensored-GGUF revision `d5e6450a35044e1607ffc68a0834ecb3c779cc97`).
+It reuses the pinned `/mnt/ssd/Models/Qwen4/mmproj-BF16.gguf`: the rank-3 ablation touched only
+embeddings and layers 14-39, so the vision tower is Meta's weights (hletrd's re-upload differs
+by 96 bytes). The card's Q4_K_M fidelity is the best of the uncensored builds measured against
+Qwen4 BF16 - KL 0.0587 / top-1 90.5%, against 0.0895 (huihui-ai), 0.117 (AtomicChat), 0.131
+(OpenUncensored). The shipped MTP drafters were not downloaded; single-GPU MTP layouts did not
+beat the MTP-off cold score on the base, so `--spec-type none` is kept.
+
+On b13085, the same 63,974-token mixed-source-code probe, 524,288 allocation, q4_0 K/V, 384
+tokens, `reasoning_effort=off`, cold prefix: 947.7 prefill tok/s, 50.4 decode tok/s, score
+82.7 s (base single-GPU profile: 924 / 49.8 / 84.6, inside run noise). Screens 2K 447/47.8,
+8K 934/51.1, both gates passed at 8K. The server uses 23,263 MiB of the 3090 and sampled
+772 MiB free after two image requests. Red/blue 512x512 center-square probes answered
+`red`/`blue` through the CPU encoder (`--mmproj-device none`), `/props` reports vision, and
+the loaded allocation read 524,288.
+
 ## Qwen3.8-27B Uncensored (llama.cpp, JonathanColetti)
 
 The llama.cpp profiles use JonathanColetti's IQ4_XS GGUF for the RTX 3090 and
