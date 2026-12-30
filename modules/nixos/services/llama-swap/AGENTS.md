@@ -122,17 +122,24 @@ checks passed at low effort (406 prompt tokens, 8.3 s and 9.0 s); startup took 2
 Startup reads the pinned host weights from `/mnt/ssd` (372 MiB/s measured at 26,500 MiB) and
 serves ready roughly 2.5 min after launch, inside the 500 s global health-check timeout.
 
-Measured on this host (Ryzen 5 5600X) with `--no-prefix-reuse`, a single-slot server, 384 output
-tokens, `reasoning_effort=low` and zero cached prefix tokens. The table below is from the original
-PCIe 3.0 x4 slot placement; after moving the 3090 to the x8 slot (1080 Ti now x4) the fixed
-expert-delivery cost halved:
+Measured on this host (Ryzen 5 5600X) at the current PCIe 3.0 x8 slot, cold-prefix
+(`--no-prefix-reuse`, no `--host-cache-mib`), single slot, `reasoning_effort=low` and zero cached
+prefix tokens:
 
 | Prompt tokens | Prefill tok/s | Decode tok/s |
 |---:|---:|---:|
-| 2,069 | 268 | 57 |
-| 8,205 | 775-995 | 67-73 |
-| 63,991 | 2,883 | 56 |
-| 499,984 | 2,536 | 40 |
+| 792 | 256 | 56 |
+| 1,557 | 437 | 52 |
+| 3,071 | 742 | 48 |
+| 6,104 | 1,222-1,293 | 49-56 |
+| 48,567 | 2,882 | 53 |
+
+Forced 384-token completions at ~750 prompt tokens decode 52-53 tok/s. The old 2,069/268,
+8,205/775-995 and 63,991/2,883 prefill rows reproduce here; the old 67-73 decode row does not
+occur cold. With the deployed profile's prefix cache on (4 GiB host cache), a five-turn short
+conversation reuses 34-245 prompt tokens per turn (prior prompt only, none of the prior
+completion), processes 35-81 new tokens in 0.95-1.33 s, and decodes at 61-70 tok/s, ~2.7-3.3 s per
+turn. The 67-73 tok/s figures are the prefix-cached workflow, not cold-prefix decode.
 
 Short-prompt prefill is dominated by a fixed expert-delivery cost, not compute: the 1M VL profile's
 10.9 GiB VRAM cache holds 3,556 of 14,336 expert slots and the rest stream from pinned host memory
@@ -149,11 +156,17 @@ score this model.
 
 Tested no-ops on the 4,165-token request: `--prefill-chunk 4096` (the engine clamps host-expert
 prefill rows to 2048), `--prefill-cublas`, `--fast-prefill`, `--expert-rans`, `--expert-pal2`, and
-`--expert-dma-share 1` (5.30 s against auto's 5.09 s once the page cache was warm). Dropping to
-524,288 context frees only 266 MiB of expert cache (11,410 vs 11,144 MiB) and lands at 9.5 s at x4,
-so the VL profile keeps 1M. Vision must stay resident: the engine rejects
-`--vision-residency cpu|overlay` for Mistral 5 with "runs with context lookup or up to three MTP
-drafts", and `--lm-head-q4` shrinks the cache to 10.3 GiB against `-q6`.
+`--expert-dma-share 1` (5.30 s against auto's 5.09 s once the page cache was warm). Further tuning
+at x8 on the prefix-cached workflow (baseline 61-70 tok/s decode): `--spec mtp --draft-tokens 3
+--draft-min-p 0.5` (must drop `--expert-cache-adaptive`) decodes 45-50 tok/s; `--fp8-fuse-rmsnorm
+--fp8-fuse-gated-norm --mlp-a8-decode` is within noise (61-73); `--expert-route-bias 0.1` is
+rejected for Mistral 5 ("runs all ten routed experts ... without ... a route bias");
+`--expert-lock` is mutually exclusive with `--expert-fxs`; and `--expert-dma-share 0.5
+--expert-cpu-threads 12` drops decode to 33-51 tok/s, so leave the measured auto split. Startup is
+2m20s with a warm page cache (3m03s cold). Dropping to 524,288 context frees only 266 MiB of expert
+cache (11,410 vs 11,144 MiB) and lands at 9.5 s at x4, so the VL profile keeps 1M. Vision must stay
+resident: the engine rejects `--vision-residency cpu|overlay` for Mistral 5 with "runs with context
+lookup or up to three MTP drafts", and `--lm-head-q4` shrinks the cache to 10.3 GiB against `-q6`.
 
 ## Muse Glimmer 1.5 (Upstream NInfer)
 
