@@ -19,7 +19,7 @@
       --max-context ''${ctx} \
       --kv-dtype fp8 \
       --expert-residency host \
-      --expert-host-mib 26500 \
+      --expert-host-mib 31000 \
       --host-cache-mib 4096 \
       --expert-fxs \
       --expert-pal1 \

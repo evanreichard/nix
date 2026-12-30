@@ -103,10 +103,12 @@ One pre-converted 57.8 GiB v4 `.ninfer` file lives at `/mnt/ssd/NInfer/`;
 host-pinning estimate assumes.
 
 Host RAM, not VRAM, bounds this profile. The fork's validated 32 GB host config pins 26,500 MiB of
-experts with `--expert-fxs`, which keeps the VRAM and host expert tiers disjoint so no expert is
-SSD-only at startup, plus a prefix checkpoint store. This machine keeps 26,500 + 4,096 MiB:
-strata-host already holds 41 GiB of the 94 GiB, so the fork's 48,000 MiB "64 GB host" figure does
-not fit, and `--expert-cache-adaptive` requires `--max-concurrency 1` without `--spec mtp` or
+experts with `--expert-fxs`, which keeps the VRAM and host expert tiers disjoint, plus a prefix
+checkpoint store. This machine pins 31,000 MiB: at 26,500 the plan left 1,174 expert slots
+(~2.8 GiB) SSD-only, read from the exFAT artifact and ~5 s slower per cold prefill until the page
+cache warmed; 31,000 clears `ssd_only` to 0 (host 10,014 slots pinned, 34 GiB host used, 59 GiB
+available). The fork's 48,000 MiB "64 GB host" figure still does not fit beside strata-host's 41
+GiB. `--expert-cache-adaptive` requires `--max-concurrency 1` without `--spec mtp` or
 `--tensor-parallel`, leaving the profile single-slot with no drafting.
 
 Reasoning is always on: the template accepts `low`, `high` (default) and `max`, and the engine maps
@@ -117,11 +119,13 @@ memory plan on this host: weights 3.22 GiB, expert cache 10.9 GiB, pinned host w
 state 5.39 GiB, workspace 4.55 GiB, runtime 20.8 GiB, leaving 473 MiB free. Red/blue 512x512 image
 checks passed at low effort (406 prompt tokens, 8.3 s and 9.0 s); startup took 2m14s.
 
-Startup reads the 26 GiB of body weights in about 72 s (372 MiB/s from `/mnt/ssd`) and serves
-ready roughly 2.5 min after launch, inside the 500 s global health-check timeout.
+Startup reads the pinned host weights from `/mnt/ssd` (372 MiB/s measured at 26,500 MiB) and
+serves ready roughly 2.5 min after launch, inside the 500 s global health-check timeout.
 
-Measured on this host (3090 on PCIe 3.0 x4, Ryzen 5 5600X) with `--no-prefix-reuse`, a single-slot
-server, 384 output tokens, `reasoning_effort=low` and zero cached prefix tokens:
+Measured on this host (Ryzen 5 5600X) with `--no-prefix-reuse`, a single-slot server, 384 output
+tokens, `reasoning_effort=low` and zero cached prefix tokens. The table below is from the original
+PCIe 3.0 x4 slot placement; after moving the 3090 to the x8 slot (1080 Ti now x4) the fixed
+expert-delivery cost halved:
 
 | Prompt tokens | Prefill tok/s | Decode tok/s |
 |---:|---:|---:|
@@ -130,13 +134,26 @@ server, 384 output tokens, `reasoning_effort=low` and zero cached prefix tokens:
 | 63,991 | 2,883 | 56 |
 | 499,984 | 2,536 | 40 |
 
-The first requests pay FXS swap-in, which is why the 2K/8K screens trail the deep rates. Prefill
-matches the fork's ~2,900 tok/s at 64K; decode runs below its claimed 96 tok/s because the 3090
-here has four PCIe lanes instead of the author's PCIe 4.0 x16, and the server logs `expert
-delivery: batched copies unavailable; using individual copies`. Cold-prefix scoring requires
-`--no-prefix-reuse`, which the engine refuses beside `--host-cache-mib`; the deployed profile
-keeps prefix reuse on with the 4 GiB host cache, so `bench.py` needs a `--no-prefix-reuse`,
-no-`--host-cache-mib` server to score this model.
+Short-prompt prefill is dominated by a fixed expert-delivery cost, not compute: the 1M VL profile's
+10.9 GiB VRAM cache holds 3,556 of 14,336 expert slots and the rest stream from pinned host memory
+(~25.5 GiB) each prefill. On an Aethera request (4,165 prompt tokens) and a depth ladder at x8 with
+a warm page cache: 1,003 tokens 211 tok/s (4.75 s), 4,165 785-819 (5.1-5.3 s), 7,856 1,375 (5.7 s),
+62,680 2,925 (21.4 s); tail compute is ~2.9-3.1K tok/s and ~4.4 s is fixed. The same ladder on the
+old x4 placement measured 129 / 427 / 786 / 3,121 tok/s at 7.8 / 9.8 / 10.0 / 20.1 s. Prefill
+matches the fork's ~2,900 tok/s at 64K; decode runs below its claimed 96 tok/s because the 3090 is
+on PCIe 3.0 x8 instead of the author's PCIe 4.0 x16, and the server logs `expert delivery: batched
+copies unavailable; using individual copies`. Cold-prefix scoring requires `--no-prefix-reuse`,
+which the engine refuses beside `--host-cache-mib`; the deployed profile keeps prefix reuse on with
+the 4 GiB host cache, so `bench.py` needs a `--no-prefix-reuse`, no-`--host-cache-mib` server to
+score this model.
+
+Tested no-ops on the 4,165-token request: `--prefill-chunk 4096` (the engine clamps host-expert
+prefill rows to 2048), `--prefill-cublas`, `--fast-prefill`, `--expert-rans`, `--expert-pal2`, and
+`--expert-dma-share 1` (5.30 s against auto's 5.09 s once the page cache was warm). Dropping to
+524,288 context frees only 266 MiB of expert cache (11,410 vs 11,144 MiB) and lands at 9.5 s at x4,
+so the VL profile keeps 1M. Vision must stay resident: the engine rejects
+`--vision-residency cpu|overlay` for Mistral 5 with "runs with context lookup or up to three MTP
+drafts", and `--lm-head-q4` shrinks the cache to 10.3 GiB against `-q6`.
 
 ## Muse Glimmer 1.5 (Upstream NInfer)
 
