@@ -133,6 +133,19 @@ in
     };
   };
 
+  # Qwen3.8-Flash-Next's chat template accepts only xhigh (default), medium and low.
+  qwen38FlashNextNinfer = {
+    mode = "hybrid";
+    defaults.level = "xhigh";
+    controls.level = requestControl "reasoning_effort" // {
+      values = [
+        "low"
+        "medium"
+        "xhigh"
+      ];
+    };
+  };
+
   # Mistral 5's chat template accepts low, high (default) and max, and the engine maps any other
   # requested effort onto the nearest accepted one, so none/off arrives as low. The model emits a
   # reasoning block even at low effort, which is why the mode is always rather than hybrid.
