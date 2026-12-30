@@ -19,7 +19,7 @@ let
       "off"
     ];
     model_management = false;
-    gpu = 1;
+    gpu = 0;
     env = {
       IK2_KV = "fp8";
       IK2_REQUIRE_RESIDENT = "1";

@@ -73,14 +73,15 @@ rec {
   # One CDI Device, Not CUDA_VISIBLE_DEVICES - vLLM resolves compute capability through
   # NVML, which enumerates in PCI order and ignores CUDA_VISIBLE_DEVICES, so exposing both
   # cards makes it read the 1080 Ti and refuse: "quantization method compressed-tensors is
-  # not supported for the current GPU". CDI device 1 is the RTX 3090 here (PCI order), and
-  # handing the container exactly one card leaves NVML and torch agreeing.
+  # not supported for the current GPU". CDI device 0 is the RTX 3090 here (PCI order index 0
+  # since the GPU slot swap), and handing the container exactly one card leaves NVML and torch
+  # agreeing.
   hyperQwenImage = "ghcr.io/syv-ai/hyperqwen:sha-6a15595";
   hyperQwenCmd =
     modelId: env:
     lib.concatStringsSep " \\\n  " (
       [
-        "${docker} run --rm --device=nvidia.com/gpu=1"
+        "${docker} run --rm --device=nvidia.com/gpu=0"
         "--name ${modelId}"
         "--ipc=host"
       ]
@@ -106,7 +107,7 @@ rec {
 
   # The Strata image is built locally for sm_86 because its CUDA engine is not portable to
   # the host's Pascal card. Model weights and preparation artifacts live in the persistent
-  # data bind; only the RTX 3090 is exposed through CDI device 1, while GPU=0 is the
+  # data bind; only the RTX 3090 is exposed through CDI device 0, while GPU=0 is the
   # container-local device index consumed by Strata. The upstream port is loopback-only and
   # llama-swap remains the authenticated public boundary, so Strata can accept any proxy Host.
   strataImage = "gitea.va.reichard.io/evan/strata:sm86";
@@ -114,7 +115,7 @@ rec {
     modelId: env:
     lib.concatStringsSep " \\\n  " (
       [
-        "${docker} run --rm --device=nvidia.com/gpu=1"
+        "${docker} run --rm --device=nvidia.com/gpu=0"
         "--name ${modelId}"
         "--ipc=host"
         "--ulimit memlock=-1"
@@ -144,13 +145,13 @@ rec {
   # passes `--listen --port 8188` already, so CLI_ARGS stays empty.
   #
   # One CDI Device, Not CUDA_VISIBLE_DEVICES - same NVML reasoning as the vLLM images above,
-  # and device 1 is the RTX 3090 in PCI order. Exposing one card is what makes
+  # and device 0 is the RTX 3090 in PCI order. Exposing one card is what makes
   # `placement = "cuda0"` safe despite ComfyUI's unpredictable memory use.
   comfyuiImage = "docker.io/yanwk/comfyui-boot:cu130-slim-20260907";
   comfyuiCmd =
     modelId:
     lib.concatStringsSep " \\\n  " [
-      "${docker} run --rm --device=nvidia.com/gpu=1"
+      "${docker} run --rm --device=nvidia.com/gpu=0"
       "--name ${modelId}"
       "--init"
       "-v /mnt/ssd/ComfyUI/storage:/root"

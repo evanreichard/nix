@@ -96,7 +96,7 @@ let
       jq --arg log /state/engine.log '.log = $log' ${serverConfig} > "$config"
       mv -f -- "$config" "$state/config.json"
       exec ${backends.docker} run --rm --name ${modelId} \
-        --device=nvidia.com/gpu=1 \
+        --device=nvidia.com/gpu=0 \
         --user "$(id -u):$(id -g)" \
         --ipc=host --ulimit memlock=-1 --stop-timeout 120 \
         -e HOME=/state/home \

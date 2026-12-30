@@ -34,7 +34,7 @@ again.
 
 ```bash
 D=$(nix eval --raw /etc/nixos#nixosConfigurations.lin-va-desktop.pkgs.docker)/bin/docker
-$D run --rm -d --name qwen38-probe --device=nvidia.com/gpu=1 --ipc=host \
+$D run --rm -d --name qwen38-probe --device=nvidia.com/gpu=0 --ipc=host \
   -e PREPARE=0 -e SPEC=dflash2 -e PREFIX_CACHE=1 -e REQ_METRICS=1 -e CTX=fast -e VISION=1 \
   -v /mnt/ssd/vLLM/Models:/app/models -v /mnt/ssd/vLLM/Cache/hyperqwen:/cache \
   -p 8081:18020 ghcr.io/syv-ai/hyperqwen:sha-6a15595 single
@@ -109,7 +109,7 @@ added those two template steps, which rewrote all three dirs.
 
 - **One CDI device, not `CUDA_VISIBLE_DEVICES`.** vLLM reads compute capability through NVML,
   which enumerates in PCI order and ignores `CUDA_VISIBLE_DEVICES`, so exposing both cards
-  makes it see the 1080 Ti and refuse the quantized checkpoint. `--device=nvidia.com/gpu=1` is
+  makes it see the 1080 Ti and refuse the quantized checkpoint. `--device=nvidia.com/gpu=0` is
   the 3090 here and leaves NVML and torch agreeing.
 - **`/mnt/ssd` is exFAT: no hardlinks.** `prepare/fetch_fast_variant.py` shares shards by
   `os.link`, so the setup script runs `prepare` twice, the second time after placing those

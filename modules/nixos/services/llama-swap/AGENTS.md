@@ -65,7 +65,8 @@ generate the tokenizer with the packaged Thinking Machines template, not the emb
 
 The native server needs writable configuration-adjacent state. `mayaCmd` copies declarative
 JSON into the service's private `StateDirectory` on launch; weights stay read-only under the
-service sandbox. `gpu = 1` is the PCI-order RTX 3090, not llama.cpp's CUDA0 index. CPU vision
+service sandbox. `gpu = 0` is the PCI-order RTX 3090 (NVML index 0 since the GPU slot swap, matching
+llama.cpp's CUDA0). CPU vision
 uses no VRAM; disabling it alone does not buy additional context. Both profiles set the local
 `IK2_REQUIRE_RESIDENT=1` guard because upstream silently falls back to host experts when VRAM
 is short. The resident path keeps expert/dense compute weights and active KV in VRAM; input
@@ -221,8 +222,9 @@ The native request-level effort control accepts `none` as an alias for `off`, pl
 command. Publishing only the request effort control lets Pi use its OpenAI dialect and
 map off to none, avoiding conflicting template `enable_thinking`/effort arguments.
 
-Pin this host with `-dev CUDA0`. CUDA enumerates the 3090 first here, unlike nvidia-smi;
-`CUDA_VISIBLE_DEVICES=1` alone selects the 1080 Ti, not the 3090.
+Pin this host with `-dev CUDA0`: CUDA0 is the 3090 and CUDA1 the 1080 Ti, and after the GPU slot
+swap nvidia-smi/NVML indices agree (0 = 3090 at 08:00.0, 1 = 1080 Ti at 09:00.0).
+`CUDA_VISIBLE_DEVICES=1` still selects the 1080 Ti.
 
 ## Qwen4 35B Uncensored (llama.cpp, hletrd)
 
@@ -324,7 +326,7 @@ remains unmeasured. Do not describe configured 512K as a full-depth throughput r
 
 `qwen3.8-flash-next-strata-sm86-cuda0` runs `gitea.va.reichard.io/evan/strata:sm86` with
 `MODEL=IQ3_S`, 131,072 context, vision enabled, and `GPU=0`. The container must receive
-CDI device 1 (the host RTX 3090), bind `/mnt/ssd/Strata/data` to `/data`, and use an
+CDI device 0 (the host RTX 3090), bind `/mnt/ssd/Strata/data` to `/data`, and use an
 unlimited memlock ulimit; Strata's GPU index is local to that one exposed device. The first
 setup plus engine load took about 12 minutes after the model download, so this profile keeps
 a 900-second health timeout.
@@ -435,7 +437,8 @@ stall class tracked upstream in syv-ai issues #107 and #94 rather than as a prof
   NVML, which enumerates in PCI order and ignores `CUDA_VISIBLE_DEVICES`, so `--device=
   nvidia.com/gpu=all -e CUDA_VISIBLE_DEVICES=0` makes it see the 1080 Ti and refuse with
   "quantization method compressed-tensors is not supported for the current GPU".
-  `--device=nvidia.com/gpu=1` is the 3090 and leaves NVML and torch agreeing.
+  `--device=nvidia.com/gpu=0` is the 3090 (PCI order index 0 since the GPU slot swap) and leaves
+  NVML and torch agreeing.
 - **`VISION=1` costs no VRAM on either tier.** `VISION_OFFLOAD` (on by default) holds the
   tower's 0.858 GiB in pinned host RAM and copies each module to the GPU for its own forward,
   so a `-vl` profile resolves the same pool as its text sibling (136,429 tokens at 128k,

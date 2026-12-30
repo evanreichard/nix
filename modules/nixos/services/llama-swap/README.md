@@ -22,7 +22,7 @@ The container's launcher takes environment variables, not flags. Swap `CTX`/`VIS
 match the profile under test; everything else is identical to what the model files render.
 
 ```bash
-docker run --rm --name hyperqwen-test --device=nvidia.com/gpu=1 --ipc=host \
+docker run --rm --name hyperqwen-test --device=nvidia.com/gpu=0 --ipc=host \
   -e PREPARE=0 -e SPEC=dflash2 -e PREFIX_CACHE=1 -e CTX=huge \
   -v /mnt/ssd/vLLM/Models:/app/models \
   -v /mnt/ssd/vLLM/Cache/hyperqwen:/cache \
@@ -39,7 +39,7 @@ docker run --rm --name hyperqwen-test --device=nvidia.com/gpu=1 --ipc=host \
 Each has an uncensored twin adding `MODEL=/app/models/Qwen3.8-27B-Uncensored-W4A16-AutoRound`;
 all six carry the vision tower, offloaded to pinned host RAM.
 
-CDI device 1 is the RTX 3090 (PCI order); `nvidia.com/gpu=all` plus
+CDI device 0 is the RTX 3090 (PCI order since the GPU slot swap); `nvidia.com/gpu=all` plus
 `CUDA_VISIBLE_DEVICES=0` does not work here — `AGENTS.md` explains why.
 
 A cold start pays torch.compile, CUDA graph capture and FlashInfer JIT — after an image
