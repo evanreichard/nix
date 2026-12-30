@@ -15,6 +15,7 @@ rec {
   maya = pkgs.reichard.maya;
   ninfer = pkgs.reichard.ninfer;
   ninfer-glimmer = pkgs.reichard.ninfer-glimmer;
+  ember-glimmer = pkgs.reichard.ember-glimmer;
   stable-diffusion-cpp = pkgs.reichard.stable-diffusion-cpp.override {
     cudaSupport = true;
   };

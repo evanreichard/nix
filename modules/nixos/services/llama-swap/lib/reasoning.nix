@@ -162,4 +162,20 @@ in
     };
   };
 
+  # Ember maps off/none/minimal/low to reasoning strength 8, medium 32, high 256, xhigh/max
+  # 512, and its serve default is high.
+  museGlimmer15Ember = {
+    mode = "hybrid";
+    defaults.level = "high";
+    controls.level = requestControl "reasoning_effort" // {
+      values = [
+        "none"
+        "low"
+        "medium"
+        "high"
+        "xhigh"
+      ];
+    };
+  };
+
 }

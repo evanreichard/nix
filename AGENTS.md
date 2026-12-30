@@ -106,6 +106,7 @@ Custom package derivations, auto-discovered by Snowfall Lib and available as `pk
 - `claude-code/` — Anthropic agent CLI; unfree binary repack, per-platform manifest
 - `codexis/` — Go: code index database built on tree-sitter (gitea via `fetchgit`)
 - `conduit/` — Go: self-hosted tunneling service
+- `ember-glimmer/` — Kryzern Ember single-model CUDA worker and OpenAI server for Muse Glimmer 1.5 EXL3
 - `evga-icx/` — C: iCX3 fan control and thermistor/VRAM sensors for EVGA 30-series cards (x86_64-linux)
 - `glimpse/` — Node: browser automation CLI for inspecting web pages
 - `ik-llama-cpp/` — ik_llama.cpp fork, CUDA + Vulkan, CUDA arches pinned per GPU

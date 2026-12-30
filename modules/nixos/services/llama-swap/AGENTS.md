@@ -243,6 +243,34 @@ Pin this host with `-dev CUDA0`: CUDA0 is the 3090 and CUDA1 the 1080 Ti, and af
 swap nvidia-smi/NVML indices agree (0 = 3090 at 08:00.0, 1 = 1080 Ti at 09:00.0).
 `CUDA_VISIBLE_DEVICES=1` still selects the 1080 Ti.
 
+## Muse Glimmer 1.5 Ember (Kryzern)
+
+`muse-glimmer-1.5-30b-ember-vl-cuda0` is a second Glimmer 1.5 profile on a different engine:
+`packages/ember-glimmer` wraps Kryzern's single-model worker (`glimmer_worker`, one nvcc compile)
+and its stdlib Python OpenAI server, serving `Kryzern/Ember-Glimmer-1.5-30B` (EXL3 4.06 bpw,
+12.85 GiB VRAM + 2.5 GiB pinned host) with the bundled 6-bpw EXL3 vision tower (0 persistent VRAM)
+and Honkware's 2.8-bpw DFlash-2 assistant auto-loaded from `<model>/assistant`.
+`packages/ember-glimmer/download-model.sh` pins both revisions and SHA-256s. It sits alongside the
+NInfer profile rather than replacing it: Ember caps at 262K context (Q4 global KV + FP16 SWA)
+against NInfer's 512K, and its 4.06-bpw weights carry 0.0217-0.0265 KL against BF16 (0.002-0.006
+on code and math) where Meta's NVFP4 in the NInfer profiles is near-lossless. Reasoning effort maps
+off/none/minimal/low to strength 8, medium 32, high 256, xhigh/max 512, default high;
+`metadata.maxTokens` 16384 is the serve default ceiling.
+
+Load takes about 6 s warm (12.85 GiB weights in 5.3 s, 3.12 GB/s) and leaves 8.25 GiB free VRAM at
+262,144. Measured on the 3090 at the 290 W power limit, greedy, effort low, 384 generated tokens
+on the code workload: 1,121 tokens 0.81 s TTFT (1,378 tok/s prefill), 1,909 1.15 s (1,653), 7,826
+4.04 s (1,937), 57,403 32.7 s (1,757 prefill, 43.7 decode tok/s), with 151 tok/s decode at 1.9K and
+94 at 7.8K; a short code-writing prompt reached 183 tok/s. The GPU is pinned at the 290 W limit
+with SM ~1,250 MHz of 2,100 max during decode, so the 295-331 tok/s 3090 figures reported for this
+engine likely assume a stock power limit; a higher limit is the obvious next test.
+
+Prefill is 1.6x the NInfer profile at 57K and far better for short prompts (no ~4.5 s expert
+delivery floor), while deep decode is slightly below NInfer's 49.9 tok/s. Red/blue 512x512 vision
+probes (531 prompt tokens, both colors named at effort none), a tool-call roundtrip and strict
+JSON schema passed. `/health` answers only after the worker reports READY, so load sits inside
+`healthCheckTimeout`.
+
 ## Qwen4 35B Uncensored (llama.cpp, hletrd)
 
 `qwen4-35b-uncensored-vl-cuda0` mirrors the base single-GPU Qwen4 command against
