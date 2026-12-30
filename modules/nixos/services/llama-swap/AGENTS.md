@@ -378,20 +378,21 @@ skill's Q4-class rule and was accepted by the user for this model.
 The artifact carries the BF16 vision tower (0.9 GB) and the DFlash2 drafter; `--vision` is
 required (the server otherwise answers 400 `vision_disabled`). Experts stay in pinned host RAM
 (34.8 GiB pinned, 6 CPU threads write the misses) with an elastic VRAM expert cache
-(18.3 GiB), int8 KV at 65,536 tokens (792 MiB pinned host + 396 MiB device), dense weights
-3.08 GiB and 385 MiB free on the 3090; startup reads the 34.8 GiB weights at 574 MiB/s and is
-ready in 1m8s. The n-gram table (28.9 GB) is read through the page cache, so the host needs
-~63 GiB RAM free while serving - do not run it beside strata-host's 41 GiB.
+(18.3 GiB), int8 KV at 262,144 tokens (3.2 GiB pinned host + 396 MiB device, elastic),
+dense weights 3.08 GiB and 383 MiB free on the 3090; startup reads the 34.8 GiB weights at
+574 MiB/s and is ready in 1m8s. The n-gram table (28.9 GB) is read through the page cache, so
+the host needs ~66 GiB RAM free while serving - do not run it beside strata-host's 41 GiB.
 
-Measured on this 3090 (290 W limit, greedy, effort low, 384 tokens, cold prefix, code workload):
-1,168 tokens 3.06 s TTFT; 2,598 2.99 s (868 prefill tok/s); 9,026 3.03 s (2,981 prefill, 132
-decode); 63,893 18.6 s (3,434 prefill, 122 decode, DFlash2 accepted 36.6%). Published 3090
-350 W figures are 0.88 / 2.42 / 17.9 s TTFT, 3,400-3,600 prefill and 173 / 159 / 142 decode, so
-the short-depth gap is the 290 W cap and the first cold expert-cache fill. This is ~3.5x the
-Strata IQ3_S profile on prefill and ~2x on decode at 64K, at the cost of a 64K context ceiling
-(Strata keeps 131K) and Q2_0 quality. Red/blue 512x512 vision probes (314 prompt tokens),
-a `get_weather` tool-call roundtrip and strict JSON schema all passed; the chat template accepts
-only `xhigh` (default), `medium` and `low`, matching `qwen38FlashNextNinfer`.
+Measured on this 3090 (290 W limit, greedy, effort low, code workload, 262,144 allocation):
+64,029 tokens 18.5 s prefill (3,462 tok/s) / 130 decode; 127,980 39.7 s (3,227) / 120; 255,882
+87.4 s (2,929) / 98. Smaller 64K-context numbers were the same at 64K depth (3,434 prefill,
+122-132 decode), so the 256K allocation costs ~92 MiB of expert cache and nothing at short
+depth. Published 3090 350 W figures are 0.88 / 2.42 / 17.9 s TTFT, 3,400-3,600 prefill and
+173 / 159 / 142 decode; the short-depth gap is the 290 W cap and first expert-cache fill.
+This is ~3.5x the Strata IQ3_S profile on prefill and ~2x on decode at 64K. The profile is
+`mode = "always"` - the chat template accepts only xhigh (default), medium and low with no off
+state, and Aethera rejects `hybrid` without a working Off control. Red/blue 512x512 vision
+probes (314 prompt tokens), a `get_weather` tool-call roundtrip and strict JSON schema passed.
 
 ## Strata Config (Qwen3.8 Flash Next)
 

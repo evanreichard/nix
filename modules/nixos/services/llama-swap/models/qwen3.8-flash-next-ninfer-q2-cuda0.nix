@@ -3,10 +3,10 @@
 # dedicated IQ4_NL n-gram table; experts stay in pinned host RAM with the busiest cached on GPU.
 { pkgs, lib, backends, reasoning }:
 {
-  name = "Qwen3.8 Flash Next (NInfer Q2_0, 64K)";
+  name = "Qwen3.8 Flash Next (NInfer Q2_0, 256K)";
   backend = "ninfer-glimmer";
   placement = "cuda0";
-  macros.ctx = "65536";
+  macros.ctx = "262144";
   cmd = ''
     ${backends.ninfer-glimmer}/bin/ninfer-serve \
       /mnt/ssd/NInfer/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-ninfer-v3.ninfer \

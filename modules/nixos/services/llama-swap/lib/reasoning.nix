@@ -133,9 +133,10 @@ in
     };
   };
 
-  # Qwen3.8-Flash-Next's chat template accepts only xhigh (default), medium and low.
+  # Qwen3.8-Flash-Next's chat template accepts only xhigh (default), medium and low; there is
+  # no off state, so the profile is always-on rather than hybrid.
   qwen38FlashNextNinfer = {
-    mode = "hybrid";
+    mode = "always";
     defaults.level = "xhigh";
     controls.level = requestControl "reasoning_effort" // {
       values = [
