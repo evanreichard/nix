@@ -6,6 +6,8 @@
   name = "Qwen3.8 Flash Next (NInfer Q2_0, 256K)";
   backend = "ninfer-glimmer";
   placement = "cuda0";
+  # The ninfer server rejects the llama-swap model ID, so rewrite the body to its --model-id.
+  useModelName = "qwen3.8-flash-next";
   macros.ctx = "262144";
   cmd = ''
     ${backends.ninfer-glimmer}/bin/ninfer-serve \
