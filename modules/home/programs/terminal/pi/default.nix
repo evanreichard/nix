@@ -106,12 +106,12 @@ let
 
   piUsageModes = {
     fast = [
-      (route "synthetic" "hf:deepseek-ai/DeepSeek-V4.1-Flash-1214" "high" (reserve {
-        rolling = null;
-      }))
-      (route "openai-codex" "gpt-6-luna" "high" (reserve {
+      (route "openai-codex" "gpt-6.2-sol" "low" (reserve {
         rolling = null;
         weekly = null;
+      }))
+      (route "synthetic" "hf:deepseek-ai/DeepSeek-V4.1-Flash-1214" "high" (reserve {
+        rolling = null;
       }))
       (route "zai" "glm-5.3-flash" "high" (reserve {
         rolling = null;
@@ -120,7 +120,11 @@ let
       }))
     ];
     balanced = [
-      (route "openai-codex" "gpt-6.1-sol" "medium" (reserve {
+      (route "openai-codex" "gpt-6.3-astra" "medium" (reserve {
+        rolling = null;
+        weekly = null;
+      }))
+      (route "openai-codex" "gpt-6.2-sol" "medium" (reserve {
         rolling = null;
         weekly = null;
       }))
@@ -134,7 +138,11 @@ let
       }))
     ];
     deep = [
-      (route "openai-codex" "gpt-6.1-sol" "high" (reserve {
+      (route "openai-codex" "gpt-6.3-astra" "high" (reserve {
+        rolling = null;
+        weekly = null;
+      }))
+      (route "openai-codex" "gpt-6.2-sol" "high" (reserve {
         rolling = null;
         weekly = null;
       }))
