@@ -18,6 +18,8 @@ Be cognizant of context use; this file is loaded for all LLMs. Keep guidance con
    nix run nixpkgs#python3 -- script.py
    ```
 
+5. **GitHub issues**: Never create or post a GitHub issue without the user's explicit approval to submit that issue. General instructions to investigate, fix, prioritize, or report findings are not approval to publish externally. Draft locally and ask before submitting when approval is absent.
+
 ## Response Style
 
 Brass tacks. The first sentence of a reply carries information: the answer, the finding, or the action taken. Everything else is overhead.
