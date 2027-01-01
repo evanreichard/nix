@@ -192,6 +192,7 @@ let
     "https://gitea.va.reichard.io/evan/pi-usage.git@main"
     "https://gitea.va.reichard.io/evan/pi-statusline.git@main"
     "https://gitea.va.reichard.io/evan/pi-daybreak.git@main"
+    "https://gitea.va.reichard.io/evan/pi-todo.git@main"
     "https://github.com/sting8k/pi-vcc.git@v0.8.0"
     "npm:@juicesharp/rpiv-ask-user-question"
     {
