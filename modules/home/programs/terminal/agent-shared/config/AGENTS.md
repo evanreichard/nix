@@ -20,6 +20,8 @@ Be cognizant of context use; this file is loaded for all LLMs. Keep guidance con
 
 5. **GitHub issues**: Never create or post a GitHub issue without the user's explicit approval to submit that issue. General instructions to investigate, fix, prioritize, or report findings are not approval to publish externally. Draft locally and ask before submitting when approval is absent.
 
+6. **Serving on a port**: By default, bind to both localhost and the machine’s Tailscale IP on the same port. If Tailscale is missing, disconnected, or its IP cannot be detected or bound, keep serving on localhost alone. Never use a wildcard address (`0.0.0.0` or `::`) as a substitute.
+
 ## Response Style
 
 Brass tacks. The first sentence of a reply carries information: the answer, the finding, or the action taken. Everything else is overhead.
