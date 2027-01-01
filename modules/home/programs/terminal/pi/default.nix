@@ -304,11 +304,7 @@ in
 
     # Add Pi Coding Agent to Home Packages - `pi` is always the unwrapped binary; `pi-sandboxed`
     # is the bubblewrap-confined wrapper, installed when the sandbox is enabled.
-    home.packages = [
-      pkgs.${namespace}.pi-coding-agent
-      pkgs.${namespace}.pi-remote
-    ]
-    ++ lib.optional cfg.sandbox.enable piSandboxed;
+    home.packages = [ pkgs.${namespace}.pi-coding-agent ] ++ lib.optional cfg.sandbox.enable piSandboxed;
 
     # Define Pi Configuration - AGENTS.md, skills, and prompts are agent-agnostic and shared
     # with omp via `../agent-shared/config`; extensions are a pi-only format.

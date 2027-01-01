@@ -20,11 +20,9 @@ Built from the `earendil-works/pi` monorepo with `buildNpmPackage`, pinned to th
 
 `installPhase` copies `node_modules` and `packages/` into `$out/lib/pi-coding-agent` and writes `$out/bin/pi` as a one-line ESM shim importing `packages/coding-agent/dist/cli.js`. npm links unshipped app workspaces under both `node_modules/` and package scopes (`@earendil-works/p3` since 1.6.1); clean dangling links at both depths before Nix fixup. The wrapper adds `nodejs_22` plus `firefox`/`geckodriver` for Firefox-based fetching. Camoucat downloads an upstream browser binary, so the wrapper must expose its runtime libraries with `LD_LIBRARY_PATH`; launch testing found `alsa-lib`, `gtk3`, and `libX11` sufficient on x86_64 Linux. The `pixman`/`cairo`/`pango`/`libjpeg`/`giflib`/`librsvg` build inputs serve the browser path too.
 
-## Session Bridge Patch
+## Pi Remote
 
-`session-bridge.patch` adds `SESSION_BRIDGE_API_VERSION = 1` and `pi.registerSessionBridge()`, which lets a companion UI (pi-remote) attach to the interactive session Pi already owns: module-level bridge registration, the stock extension UI context, and live terminal components. Pi keeps session replacement and shutdown; the bridge only observes and wraps what extensions receive. The pi-remote repository's `patches/pi-<version>-session-bridge.patch` is the source of this file; keep the packaged copy byte-identical.
-
-Rebase in the pi-remote repository against the pristine release tag on every bump, never against an installed bundle, then copy the verified patch here. Unified diff prefixes may be `a/`/`b/` or `i/`/`w/`; both apply with the default strip level. Verify with `git apply --check` on a fresh clone, `npm run build` in the checkout, and `vitest run test/session-bridge.test.ts`, since this derivation does not run that test.
+The Pi module loads Pi Remote from Git at `@main` on unpatched, unbundled Pi 1.12.0. Stock support is version-specific. Before upgrading, run `node --test packages/runtime/test/extension-smoke.mjs` in Pi Remote with `PI_REMOTE_TEST_PI=<output>/lib/pi-coding-agent/packages/coding-agent` and `PI_REMOTE_TEST_PI_LAYOUT=dist`.
 
 ## Backwards Compatibility
 

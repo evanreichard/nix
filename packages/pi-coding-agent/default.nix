@@ -41,10 +41,6 @@ buildNpmPackage rec {
 
   npmDepsHash = "sha256-JWqS+tRJQpaG5Jnb2+8ECpWKoDSmLWl4WOYA3ngzqqQ=";
 
-  # Session bridge API - lets pi-remote attach to the stock interactive session as a client.
-  # Rebase on every version bump; the tests in the patch are not run by this build.
-  patches = [ ./session-bridge.patch ];
-
   nativeBuildInputs = [ pkg-config makeWrapper ];
 
   buildInputs = [
