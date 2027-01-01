@@ -8,12 +8,12 @@
 
 buildNpmPackage rec {
   pname = "pi-remote";
-  version = "0.2.0-unstable-2026-12-12";
+  version = "0.2.0-unstable-2027-01-01";
 
   src = fetchgit {
     url = "https://gitea.va.reichard.io/evan/pi-remote.git";
-    rev = "7bba5185312be90beb28947690c68ba03ed490f3";
-    hash = "sha256-sNjrhT2zg9PNkBWE9Gv68RCRkpeqT/SuaeDQZl/LAJg=";
+    rev = "97a6ddcffe0f3d02a4a97baf340b5582678227b8";
+    hash = "sha256-CuQo4pFD4MWEQeT739NhJvu0jRfavBYKB1tBARytaI8=";
   };
 
   nodejs = nodejs_22;
